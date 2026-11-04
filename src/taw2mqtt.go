@@ -430,7 +430,8 @@ func sendNextQueuedCommand(send func([]byte) error) (bool, error) {
 	return true, err
 }
 
-func MakeMQTTConn() (mqtt.Client, mqtt.Token) {
+// mqttClientOptions builds the MQTT client options from the config.
+func mqttClientOptions() *mqtt.ClientOptions {
 	opts := mqtt.NewClientOptions()
 
 	protocol := "tcp"
@@ -447,6 +448,8 @@ func MakeMQTTConn() (mqtt.Client, mqtt.Token) {
 	opts.SetOnConnectHandler(startsub)
 	opts.SetConnectRetry(true)
 	opts.SetAutoReconnect(true)
+	// paho's default cap is 10 min: after a long Wi-Fi outage, MQTT could stay down that much longer.
+	opts.SetMaxReconnectInterval(time.Minute)
 
 	if config.MqttUseTLS {
 		tlsConfig := &tls.Config{}
@@ -477,9 +480,12 @@ func MakeMQTTConn() (mqtt.Client, mqtt.Token) {
 
 		opts.SetTLSConfig(tlsConfig)
 	}
+	return opts
+}
 
+func MakeMQTTConn() (mqtt.Client, mqtt.Token) {
 	// connect to broker
-	client := mqtt.NewClient(opts)
+	client := mqtt.NewClient(mqttClientOptions())
 	//defer client.Disconnect(uint(2))
 
 	token := client.Connect()
