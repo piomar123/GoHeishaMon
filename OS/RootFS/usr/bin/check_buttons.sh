@@ -30,7 +30,15 @@ echo high > /sys/class/gpio/gpio15/direction
 
 sleep 1
 
+# middle LED: gpio2 blue, gpio13 green, gpio15 red (high = on)
+mid_led() {
+    echo $1 > /sys/class/gpio/gpio2/direction
+    echo $2 > /sys/class/gpio/gpio13/direction
+    echo $3 > /sys/class/gpio/gpio15/direction
+}
+
 bottom_led=0
+mid_red=0
 while true; do
     # press == `hi`
     ButtonReset=`awk '/gpio-0 /{print $5}' /sys/kernel/debug/gpio`
@@ -54,21 +62,19 @@ while true; do
     running=0
     grep -qs "^$GOHEISHAMON_COMM" /proc/[0-9]*/comm && running=1
 
-    if [ "$running" = 1 ] && [ "${wifi_fail:-0}" -gt 0 ] 2>/dev/null; then
-        # red LED: GoHeishaMon runs, but Wi-Fi is down
-        echo low > /sys/class/gpio/gpio2/direction
-        echo low > /sys/class/gpio/gpio13/direction
-        echo high > /sys/class/gpio/gpio15/direction
-    elif [ "$running" = 1 ]; then
-        # white LED
-        echo high > /sys/class/gpio/gpio2/direction
-        echo high > /sys/class/gpio/gpio13/direction
-        echo high > /sys/class/gpio/gpio15/direction
+    # Middle LED: white = GoHeishaMon runs, off = it doesn't. While the Wi-Fi is down it
+    # alternates with red every loop (1 s): red/white or red/off.
+    if [ "${wifi_fail:-0}" -gt 0 ] 2>/dev/null; then
+        mid_red=$((1 - mid_red))
     else
-        # off LED
-        echo low > /sys/class/gpio/gpio2/direction
-        echo low > /sys/class/gpio/gpio13/direction
-        echo low > /sys/class/gpio/gpio15/direction
+        mid_red=0
+    fi
+    if [ "$mid_red" = 1 ]; then
+        mid_led low low high      # red
+    elif [ "$running" = 1 ]; then
+        mid_led high high high    # white
+    else
+        mid_led low low low       # off
     fi
 
     if [ "$ButtonReset" = 'hi' ] && [ "$ButtonWPS" = 'lo' ] && [ "$ButtonCheck" = 'hi' ] ; then
