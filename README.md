@@ -167,7 +167,10 @@ erase blocks) on this board; check with `cat /proc/mtd` and `ps | grep jffs2_gcd
 
 - **Top LED**: This LED, illuminated in green, indicates whether the operating system (OS) is currently running.
 
-- **Mid LED**: The white light emitted from this LED signifies that the GoHeishaMon application is in operation.
+- **Mid LED**: White while the GoHeishaMon application is running. Red while it runs but the Wi-Fi
+  is down: `wifi-watchdog.sh` (started from rc.local) has had no reply from the gateway via wlan0
+  for at least one of its checks, once a minute (state in `/tmp/wifi-watchdog.fail`). Off when
+  GoHeishaMon is not running.
 
 - **Bottom LED**: Green, blinks (1 s on, 1 s off) while valid packets arrive from the heat pump,
   off when none came for more than 3 s. GoHeishaMon touches `/tmp/goheishamon.packet` on every

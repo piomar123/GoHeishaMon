@@ -4,6 +4,8 @@ GOHEISHAMON_BIN=/usr/bin/GoHeishaMon_MIPSUPX
 GOHEISHAMON_COMM=$(basename "$GOHEISHAMON_BIN" | cut -c1-15)
 # GoHeishaMon sets its mtime on every valid packet from the heat pump
 HEARTBEAT=/tmp/goheishamon.packet
+# written every minute by wifi-watchdog.sh: minutes without a gateway reply via wlan0
+WIFI_STATE=/tmp/wifi-watchdog.fail
 
 logger -t check_buttons.sh "Init GPIOs"
 
@@ -37,11 +39,27 @@ while true; do
     # press == `lo`
     ButtonCheck=`awk '/gpio-16 /{print $5}' /sys/kernel/debug/gpio`
 
+    # Wi-Fi down: wifi-watchdog.sh counts minutes without a gateway reply via wlan0 in
+    # $WIFI_STATE; ignored when stale (watchdog not running)
+    wifi_fail=0
+    wifi_time=$(date -r "$WIFI_STATE" +%s 2>/dev/null)
+    if [ -n "$wifi_time" ] && [ $(( $(date +%s) - wifi_time )) -le 180 ]; then
+        wifi_fail=$(cat "$WIFI_STATE" 2>/dev/null)
+    fi
+
     # GoHeishaMon running: matched by the start of the process name, so a test binary
     # from /tmp also counts, even renamed (e.g. GoHeishaMon_MIPSUPX.8589412); comm
     # holds the first 15 characters. `ps | grep` raced with grep matching itself and
     # made the LED blink.
-    if grep -qs "^$GOHEISHAMON_COMM" /proc/[0-9]*/comm; then
+    running=0
+    grep -qs "^$GOHEISHAMON_COMM" /proc/[0-9]*/comm && running=1
+
+    if [ "$running" = 1 ] && [ "${wifi_fail:-0}" -gt 0 ] 2>/dev/null; then
+        # red LED: GoHeishaMon runs, but Wi-Fi is down
+        echo low > /sys/class/gpio/gpio2/direction
+        echo low > /sys/class/gpio/gpio13/direction
+        echo high > /sys/class/gpio/gpio15/direction
+    elif [ "$running" = 1 ]; then
         # white LED
         echo high > /sys/class/gpio/gpio2/direction
         echo high > /sys/class/gpio/gpio13/direction

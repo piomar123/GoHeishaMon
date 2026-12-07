@@ -20,6 +20,9 @@ RESTART2=20
 REBOOT_AFTER=60
 MIN_UPTIME_REBOOT=21600
 SAVED=/root/wifi-watchdog-lastreboot.log
+# minutes the gateway has not answered via wlan0, rewritten every check; check_buttons.sh
+# turns the middle LED red while it is > 0 (and ignores it when older than 3 min)
+STATE=/tmp/wifi-watchdog.fail
 # noisy GoHeishaMon lines left out of $KEEP
 NOISE='goheisha: INFO: (received X?TOP|It publishes|Published to)'
 
@@ -78,6 +81,7 @@ log "started (pid $$), log keeper -> $KEEP"
 
 fail=0
 tick=0
+echo 0 > "$STATE"
 while true; do
 	sleep "$INTERVAL"
 	tick=$((tick + 1))
@@ -88,12 +92,14 @@ while true; do
 	if wifi_ok; then
 		[ "$fail" -gt 0 ] && log "Wi-Fi back after $fail min: $(wlan_state)"
 		fail=0
+		echo 0 > "$STATE"
 		# hourly link quality line, for trends
 		[ $((tick % 60)) -eq 0 ] && log "ok: $(wlan_state)"
 		continue
 	fi
 
 	fail=$((fail + 1))
+	echo "$fail" > "$STATE"
 	[ "$fail" -eq 1 ] && log "gateway $(gateway) not answering via wlan0: $(wlan_state)"
 	if [ "$fail" -eq "$RESTART1" ] || [ "$fail" -eq "$RESTART2" ]; then
 		wifi_restart "$fail"
