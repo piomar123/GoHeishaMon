@@ -49,7 +49,7 @@ Goals:
   Panasonic `fwupdate uci-load` (S09fw) wipes `/etc/config`, which hides the image's `dropbear`
   and `uhttpd` configs; LuCI works again after `cp /rom/etc/config/uhttpd /etc/config/`.
 
-# What's running on my Aquarea (as of 2026-11-01)
+# What's running on my Aquarea (as of 2026-12-07)
 
 * **Firmware:** lsochanowski-based firmware from
   [wip/lsochanowski](https://github.com/piomar123/GoHeishaMon/tree/wip/lsochanowski)
@@ -65,14 +65,17 @@ Goals:
   now and then on this kernel (3.14, MIPS 24Kc), as in
   [golang/go#58212](https://github.com/golang/go/issues/58212). `check_buttons.sh` (ddd9db8)
   blinks the bottom LED (1 s on, 1 s off) while packets arrive from the heat pump and lights the
-  middle LED white while GoHeishaMon runs.
-* **App (overlay, since 2026-11-01):** [deploy/aquarea](https://github.com/piomar123/GoHeishaMon/tree/deploy/aquarea)
-  at a6beb08 - pando85 main (561bcc8) with the missing topics (TOP95-143, decoding fixes), a
+  middle LED white while GoHeishaMon runs. `wifi-watchdog.sh` (b8e71e7, started from rc.local) keeps
+  syslog without the per-value lines in `/tmp/log/keep.log` and pings the gateway via wlan0 every
+  minute: Wi-Fi restart after 5 and 20 failed minutes, reboot after 60 (uptime > 6 h only).
+* **App (overlay, since 2026-12-07):** [deploy/aquarea](https://github.com/piomar123/GoHeishaMon/tree/deploy/aquarea)
+  at 9c1e20b - pando85 main (561bcc8) with the missing topics (TOP95-143, decoding fixes), a
   heartbeat file (`/tmp/goheishamon.packet`) touched on every heat-pump packet, the read
   statistics log fix, and a 1 s limit on waiting for MQTT publish tokens (paho v1.5.0 can lose
-  a QoS 0 token when the connection drops and the serial reader then blocked for good). Built
-  with go1.24 + UPX 4.2.4.
-* **Earlier apps:** [fix/pando/races-and-deps](https://github.com/piomar123/GoHeishaMon/tree/fix/pando/races-and-deps)
+  a QoS 0 token when the connection drops and the serial reader then blocked for good), and MQTT
+  reconnect attempts at most 1 min apart (paho's default is 10 min). Built with go1.24 + UPX 4.2.4.
+* **Earlier apps:** deploy/aquarea a6beb08 (overlay 2026-11-01 to 2026-12-07),
+  [fix/pando/races-and-deps](https://github.com/piomar123/GoHeishaMon/tree/fix/pando/races-and-deps)
   d4d3d3f (overlay 2026-10-09 to 2026-11-01), deploy/aquarea 19c5d11 (from RAM; crashed 3 times
   with async preemption on, then ran 13 days with it off).
 * **Previous app:** [pando85/GoHeishaMon](https://github.com/pando85/GoHeishaMon) at `aec71c1`
