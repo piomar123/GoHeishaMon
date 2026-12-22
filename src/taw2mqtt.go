@@ -351,6 +351,7 @@ func clearActData() {
 	for k := range actDataExtra {
 		actDataExtra[k] = "nil"
 	}
+	clearCurves()
 }
 
 // expireQueuedCommandsLocked is called while commandsMu is held.
@@ -515,6 +516,7 @@ func startsub(c mqtt.Client) {
 	c.Subscribe(config.Mqtt_set_base+"/SetZ1CoolRequestTemperature", 2, HandleSetZ1CoolRequestTemperature)
 	c.Subscribe(config.Mqtt_set_base+"/SetZ2HeatRequestTemperature", 2, HandleSetZ2HeatRequestTemperature)
 	c.Subscribe(config.Mqtt_set_base+"/SetZ2CoolRequestTemperature", 2, HandleSetZ2CoolRequestTemperature)
+	c.Subscribe(config.Mqtt_set_base+"/SetCurves", 2, HandleSetCurves)
 	c.Subscribe(config.Mqtt_set_base+"/SetOperationMode", 2, HandleSetOperationMode)
 	c.Subscribe(config.Mqtt_set_base+"/SetForceDHW", 2, HandleSetForceDHW)
 	MakeSwitchTopic("SetForceDHW", "Force_DHW_State")
@@ -1215,6 +1217,7 @@ func decode_heatpump_data(data []byte, mclient mqtt.Client) {
 		}
 
 	}
+	publishCurves(data, mclient)
 
 }
 
