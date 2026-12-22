@@ -57,6 +57,7 @@ func handlePacket(packet []byte, mclient mqtt.Client) {
 	if len(packet) != serial.DataMessageLength {
 		return
 	}
+	publishRaw(packet, mclient)
 	if packet[3] == 0x21 {
 		extraBlockAvailable.Store(true)
 		decode_heatpump_data_extra(packet, mclient)
