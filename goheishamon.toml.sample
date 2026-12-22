@@ -9,6 +9,9 @@ Mqtt_set_base="panasonic_heat_pump/commands"
 # Extra data block topics (K/L series and newer). Default: "extra" next to Mqtt_topic_base
 # when that ends in "/main", otherwise "<Mqtt_topic_base>/extra".
 #Mqtt_extra_base="panasonic_heat_pump/extra"
+# PublishRaw=true publishes each changed heat pump reply as hex to <raw base>/main, for finding undecoded bytes
+#PublishRaw=false
+#Mqtt_raw_base="panasonic_heat_pump/raw"
 ForceRefreshTime=300
 MqttServer="127.0.0.1"
 MqttPort="1883"

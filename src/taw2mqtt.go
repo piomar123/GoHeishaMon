@@ -78,6 +78,8 @@ type Config struct {
 	Mqtt_topic_base        string
 	Mqtt_set_base          string
 	Mqtt_extra_base        string
+	Mqtt_raw_base          string
+	PublishRaw             bool
 	Aquarea2mqttPumpID     string
 	MqttPass               string
 	MqttClientID           string
@@ -351,6 +353,7 @@ func clearActData() {
 	for k := range actDataExtra {
 		actDataExtra[k] = "nil"
 	}
+	clearRaw()
 }
 
 // expireQueuedCommandsLocked is called while commandsMu is held.
