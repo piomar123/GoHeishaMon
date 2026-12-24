@@ -206,7 +206,7 @@ pub fn warningText(w: Warning) []const u8 {
     return switch (w) {
         .plaintext_mqtt => "the broker connection is not encrypted",
         .tls_insecure => "certificate and hostname verification are switched off",
-        .command_enabled => "EnableCommand is set; this build does not implement OSCommand",
+        .command_enabled => "EnableCommand is set: whoever can publish to the broker can run commands as this user",
         .tls_without_ca => "TLS is enabled with no CA file, so nothing can be verified",
         .read_interval_invalid => "ReadInterval is missing or not positive; using the default",
         .device_missing => "no serial device configured",

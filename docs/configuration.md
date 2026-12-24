@@ -12,6 +12,11 @@ Just send a `/usr/sbin/dropbear`. Example:
 mosquitto_pub -t "panasonic_heat_pump/commands/OSCommand" -m "/usr/sbin/dropbear" -h <MQTT BROKER IP>
 ```
 
+This needs `EnableCommand=true` in the configuration. It lets anyone who can
+publish to the broker run commands as root, so set it back to `false` when SSH
+works. The command runs without a shell, for at most 30 seconds, one at a time
+(CE-023).
+
 For connecting to ssh weaker algorithms are needed:
 
 ```bash

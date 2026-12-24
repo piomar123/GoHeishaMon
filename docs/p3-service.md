@@ -95,7 +95,7 @@ command payload reader is integer-only and the device's 24Kc has no FPU.
 INFO  starting: device=/dev/ttyUSB0 broker=tcp://127.0.0.1:1883
 INFO  client id GoHeishaMon-pub keepalive 60s base panasonic_heat_pump/main
 WARN  config: the broker connection is not encrypted
-WARN  config: EnableCommand is set; this build does not implement OSCommand
+WARN  config: EnableCommand is set: whoever can publish to the broker can run commands as this user
 INFO  entropy gate open
 INFO  serial port open
 WARN  broker not connected: tcp

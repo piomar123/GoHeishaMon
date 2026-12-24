@@ -593,9 +593,9 @@ test "every set topic is subscribed at QoS 2, with the compatibility filter" {
     try testing.expect(has_compat);
 }
 
-test "OSCommand is not subscribed and is refused when it arrives anyway" {
+test "OSCommand without EnableCommand is not subscribed and is refused when it arrives anyway" {
     var h = Harness{};
-    h.build(base_config ++ "\nEnableCommand = true\n");
+    h.build(base_config);
     h.step();
     try testing.expect(std.mem.indexOf(u8, h.brk.written(), "OSCommand") == null);
 
@@ -604,7 +604,87 @@ test "OSCommand is not subscribed and is refused when it arrives anyway" {
     try testing.expectEqual(daemon.Daemon.Refusal.os_command, h.d.last_refusal);
     try testing.expectEqual(@as(usize, 0), h.d.lp.commands.count);
     h.step();
-    try testing.expect(h.logs.mentions("OSCommand refused"));
+    try testing.expect(h.logs.mentions("OSCommand refused: EnableCommand is not set"));
+    try testing.expectEqual(@as(i64, std.math.maxInt(i64)), h.d.os.deadline(0));
+}
+
+/// Steps in small clock moves with real pauses, because a real process has to run, until
+/// the broker has seen `needle`.
+fn stepUntilWritten(h: *Harness, needle: []const u8) !void {
+    const pause = std.c.timespec{ .sec = 0, .nsec = 5 * std.time.ns_per_ms };
+    for (0..400) |_| {
+        h.clock.advance(20);
+        h.d.step();
+        h.answer();
+        if (std.mem.indexOf(u8, h.brk.written(), needle) != null) return;
+        _ = std.c.nanosleep(&pause, null);
+    }
+    return error.NotWritten;
+}
+
+test "EnableCommand on: subscribed, result published to <set base>/OSCommand/out" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h = Harness{};
+    // Readonly is about the heat pump; EnableCommand alone decides here.
+    h.build(base_config ++ "\nEnableCommand = true\nReadonly = true\n");
+    const sub = try h.subscribePacket();
+    try testing.expect(std.mem.indexOf(u8, sub.bytes, "panasonic_heat_pump/commands/OSCommand") != null);
+    try testing.expectEqual(@as(usize, daemon.Commands.len + 2), h.d.sess.sub_count);
+    try h.comeOnline();
+    try testing.expect(h.logs.mentions("EnableCommand is set"));
+
+    h.deliver("OSCommand", "echo hi\n");
+    try testing.expect(h.d.wake(h.clock.ms) <= h.clock.ms + protocol.oscommand.POLL_MS);
+    // One at a time, and the refusal is visible.
+    h.deliver("OSCommand", "echo second");
+    try testing.expectEqual(daemon.Daemon.Refusal.os_busy, h.d.last_refusal);
+    try stepUntilWritten(&h, "panasonic_heat_pump/commands/OSCommand/outhi\n - ");
+    try testing.expect(h.logs.mentions("OSCommand \"echo hi\" started"));
+    try testing.expect(std.mem.indexOf(u8, h.brk.written(), "second") == null);
+    // Nothing of it goes to the heat pump.
+    try testing.expectEqual(@as(usize, 0), h.d.lp.commands.count);
+
+    // And again: the result was handed over, so the next one may run.
+    h.deliver("OSCommand", "echo third");
+    try stepUntilWritten(&h, "OSCommand/outthird\n - ");
+}
+
+test "an OSCommand result waits for room in the outbox" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h = Harness{};
+    h.build(base_config ++ "\nEnableCommand = true\n");
+    try h.comeOnline();
+    h.deliver("OSCommand", "echo hi");
+    // Fill the outbox while nothing drains it.
+    const io = h.d.lp.io;
+    var n: usize = 0;
+    var topic: [32]u8 = undefined;
+    while (io.publish(io.ptr, .{ .topic = try std.fmt.bufPrint(&topic, "fill/{d}", .{n}), .value = "x", .qos = 0, .retained = false })) n += 1;
+    const pause = std.c.timespec{ .sec = 0, .nsec = 5 * std.time.ns_per_ms };
+    for (0..400) |_| {
+        h.d.serviceOsCommand(h.clock.ms);
+        if (h.d.os_result != null) break;
+        _ = std.c.nanosleep(&pause, null);
+    }
+    try testing.expect(h.d.os_result != null);
+    h.deliver("OSCommand", "echo second");
+    try testing.expectEqual(daemon.Daemon.Refusal.os_busy, h.d.last_refusal);
+    try stepUntilWritten(&h, "OSCommand/outhi\n - ");
+    try testing.expect(h.d.os_result == null);
+}
+
+test "a retained OSCommand is ignored" {
+    var h = Harness{};
+    h.build(base_config ++ "\nEnableCommand = true\n");
+    h.step();
+    h.d.deliver(.{
+        .topic = "panasonic_heat_pump/commands/OSCommand",
+        .payload = "echo hi",
+        .qos = .exactly_once,
+        .retained = true,
+    });
+    try testing.expectEqual(@as(u64, 1), h.d.stats.commands_refused);
+    try testing.expectEqual(@as(i64, std.math.maxInt(i64)), h.d.os.deadline(0));
 }
 
 test "readServers uses the injected files and nothing else" {

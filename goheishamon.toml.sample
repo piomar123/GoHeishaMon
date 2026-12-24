@@ -19,6 +19,8 @@ MqttTLSInsecure=false
 MqttCaCertFile=""
 MqttClientCertFile=""
 MqttClientKeyFile=""
+# Lets anyone who can publish to the broker run commands on this device, as root:
+# <Mqtt_set_base>/OSCommand. Set it to false unless you need it.
 EnableCommand=true
 # Publish Home Assistant discovery documents to homeassistant/<type>/<node_id>/<name>/config,
 # where <node_id> is Mqtt_topic_base with characters outside A-Za-z0-9_- replaced by "_".

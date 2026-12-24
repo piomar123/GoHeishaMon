@@ -33,6 +33,7 @@ const dns = net.dns;
 const entropy = protocol.entropy;
 const loop = protocol.loop;
 const mqtt = secure.mqtt;
+const oscommand = protocol.oscommand;
 const policy = protocol.policy;
 const serial = protocol.serial;
 const telemetry = protocol.telemetry;
@@ -162,6 +163,11 @@ pub const Daemon = struct {
     heartbeat_packets: u64 = 0,
     heartbeat_failed: bool = false,
 
+    /// `OSCommand`: the command running, if any, and a finished one's result until the
+    /// outbox has taken it.
+    os: oscommand.Runner = .{},
+    os_result: ?[]const u8 = null,
+
     stopping: bool = false,
     started: bool = false,
     gate_was_ready: bool = false,
@@ -190,6 +196,8 @@ pub const Daemon = struct {
         readonly,
         bad_payload,
         os_command,
+        os_busy,
+        os_failed,
         discovery_deferred,
     };
 
@@ -244,6 +252,7 @@ pub const Daemon = struct {
         // so the serial deadline and the broker deadline agree on what now is.
         const now = self.lp.step();
         self.serviceHeartbeat();
+        self.serviceOsCommand(now);
         // Keeps an open gate reseeded and retries a closed one on its backoff: the
         // only thing that can turn TLS from refused to possible.
         if (self.opts.gate.service(self.opts.entropy_files, now)) {
@@ -266,6 +275,7 @@ pub const Daemon = struct {
         return @min(
             self.lp.deadline(now_ms),
             self.opts.broker.deadline(self.opts.broker.ptr, now_ms),
+            self.os.deadline(now_ms),
         );
     }
 
@@ -393,9 +403,8 @@ pub const Daemon = struct {
     }
 
     /// Subscriptions, repeated on every connect because the session is a clean
-    /// one. `OSCommand` is absent on purpose: arbitrary command execution over MQTT
-    /// is removed from this design (docs/recovery-access.md), and the startup log
-    /// says so when `EnableCommand` is set.
+    /// one. `OSCommand` is among them only when `EnableCommand` asks for it (CE-023),
+    /// and the startup log says what that means.
     fn subscribeCommands(self: *Daemon) void {
         const set_base = self.cfg.mqtt_set_base.slice();
         // The compatibility filter the Go daemon subscribes to and does nothing
@@ -404,20 +413,18 @@ pub const Daemon = struct {
         if (!self.sess.subscribe("aquarea/+/+/set", .exactly_once)) {
             self.logf(.err, "cannot subscribe to the compatibility filter", .{});
         }
-        for (Commands) |cmd| {
-            const room = set_base.len + 1 + cmd.name.len;
-            if (room > mqtt.MAX_TOPIC) {
-                self.logf(.err, "command topic too long: {s}", .{cmd.name});
-                continue;
-            }
-            var buf: [mqtt.MAX_TOPIC]u8 = undefined;
-            @memcpy(buf[0..set_base.len], set_base);
-            buf[set_base.len] = '/';
-            @memcpy(buf[set_base.len + 1 ..][0..cmd.name.len], cmd.name);
-            const topic = buf[0..room];
-            if (!self.sess.subscribe(topic, .exactly_once)) {
-                self.logf(.err, "cannot subscribe to {s}", .{topic});
-            }
+        for (Commands) |cmd| self.subscribeCommand(set_base, cmd.name);
+        if (self.cfg.enable_command) self.subscribeCommand(set_base, OS_COMMAND);
+    }
+
+    fn subscribeCommand(self: *Daemon, set_base: []const u8, name: []const u8) void {
+        var buf: [mqtt.MAX_TOPIC]u8 = undefined;
+        const topic = std.fmt.bufPrint(&buf, "{s}/{s}", .{ set_base, name }) catch {
+            self.logf(.err, "command topic too long: {s}", .{name});
+            return;
+        };
+        if (!self.sess.subscribe(topic, .exactly_once)) {
+            self.logf(.err, "cannot subscribe to {s}", .{topic});
         }
     }
 
@@ -569,7 +576,9 @@ pub const Daemon = struct {
             .unknown_topic => self.logf(.warn, "message on a topic this daemon does not set", .{}),
             .readonly => self.logf(.warn, "command refused: Readonly is set", .{}),
             .bad_payload => self.logf(.warn, "command refused: payload is not valid for that command", .{}),
-            .os_command => self.logf(.warn, "OSCommand refused: not implemented in this build", .{}),
+            .os_command => self.logf(.warn, "OSCommand refused: EnableCommand is not set", .{}),
+            .os_busy => self.logf(.warn, "OSCommand refused: the previous one is not finished", .{}),
+            .os_failed => self.logf(.err, "OSCommand could not be started", .{}),
             // Once per episode, not once per document. A broker that is slower than
             // the discovery burst is normal, and the device writes this stream to a
             // 512 KiB overlay: 103 lines saying "still waiting" would push the real
@@ -610,11 +619,8 @@ pub const Daemon = struct {
             return;
         }
         const name = msg.topic[set_base.len + 1 ..];
-        if (std.mem.eql(u8, name, "OSCommand")) {
-            // Never subscribed to, and refused if a broker's wildcard delivers it
-            // anyway: silence would be worse than a refusal the operator can see.
-            self.last_refusal = .os_command;
-            self.stats.commands_refused += 1;
+        if (std.mem.eql(u8, name, OS_COMMAND)) {
+            self.applyOsCommand(msg);
             return;
         }
         for (Commands) |cmd| {
@@ -624,6 +630,46 @@ pub const Daemon = struct {
         }
         self.last_refusal = .unknown_topic;
         self.stats.unmatched += 1;
+    }
+
+    /// Starts an `OSCommand`. `Readonly` has no say: it protects the heat pump, and a
+    /// configuration that sets `EnableCommand` has asked for this in particular.
+    fn applyOsCommand(self: *Daemon, msg: mqtt.Incoming) void {
+        const refusal: Refusal = blk: {
+            // Without EnableCommand it is not subscribed to, and refused if a broker's
+            // wildcard delivers it anyway: silence would be worse than a refusal the
+            // operator can see.
+            if (!self.cfg.enable_command) break :blk .os_command;
+            // The session drops retained commands already; running one again on every
+            // reconnect is bad enough to check twice.
+            if (msg.retained) break :blk .bad_payload;
+            if (self.os_result != null) break :blk .os_busy;
+            const line = std.mem.trim(u8, msg.payload, " \t\r\n");
+            self.os.start(line, self.nowMs()) catch |err| break :blk switch (err) {
+                error.Busy => .os_busy,
+                error.Empty, error.TooLong, error.TooManyArgs => .bad_payload,
+                error.SpawnFailed => .os_failed,
+            };
+            self.logf(.info, "OSCommand \"{s}\" started", .{loggedPart(line)});
+            return;
+        };
+        self.last_refusal = refusal;
+        self.stats.commands_refused += 1;
+    }
+
+    /// Takes the running command forward and publishes its result, which waits here for
+    /// as long as the outbox has no room.
+    pub fn serviceOsCommand(self: *Daemon, now_ms: i64) void {
+        if (self.os_result == null) self.os_result = self.os.service(now_ms);
+        const result = self.os_result orelse return;
+        var buf: [mqtt.MAX_TOPIC]u8 = undefined;
+        const topic = std.fmt.bufPrint(&buf, "{s}/" ++ OS_COMMAND ++ "/out", .{self.cfg.mqtt_set_base.slice()}) catch {
+            self.logf(.err, "OSCommand result topic too long", .{});
+            self.os_result = null;
+            return;
+        };
+        self.sess.publish(topic, result, .at_most_once, false, mqtt.PRIORITY_NORMAL) catch return;
+        self.os_result = null;
     }
 
     fn applyCommand(self: *Daemon, cmd: Command, payload: []const u8) void {
@@ -644,11 +690,7 @@ pub const Daemon = struct {
         self.lp.queueCommand(frame);
         self.stats.commands_queued += 1;
         const cut = trimmed.len > MAX_LOGGED_PAYLOAD;
-        self.logf(.info, "command {s} = \"{s}{s}\" queued", .{
-            cmd.name,
-            if (cut) trimmed[0..MAX_LOGGED_PAYLOAD] else trimmed,
-            if (cut) "..." else "",
-        });
+        self.logf(.info, "command {s} = \"{s}{s}\" queued", .{ cmd.name, loggedPart(trimmed), if (cut) "..." else "" });
     }
 
     // -----------------------------------------------------------------------
@@ -748,6 +790,14 @@ pub const Commands = [_]Command{
     .{ .name = "SetCurves", .id = .set_curves },
     .{ .name = "SendRawValue", .id = .send_raw_value },
 };
+
+/// Not in `Commands`: it is not a heat pump command, and only `EnableCommand` turns it on.
+const OS_COMMAND = "OSCommand";
+
+/// As much of a payload as a log line has room for.
+fn loggedPart(payload: []const u8) []const u8 {
+    return payload[0..@min(payload.len, MAX_LOGGED_PAYLOAD)];
+}
 
 /// Looks up a command by the last label of its topic. Public because the discovery
 /// generator and the log line both want the same name-to-id agreement.
