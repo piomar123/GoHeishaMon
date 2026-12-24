@@ -60,6 +60,7 @@ OFFSETS = {
     "Main_Target_Temp": 153,
     "Compressor_Freq": 166,
     "Outside_Temp": 142,
+    "Z1_Valve_PID": 177,
 }
 
 
