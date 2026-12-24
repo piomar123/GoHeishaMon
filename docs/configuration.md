@@ -155,6 +155,18 @@ refused as a whole.
 `<Mqtt_topic_base>/Curves` publishes the current values in the same format, so
 its content can be edited and sent back (CE-037).
 
+## Raw heat pump replies
+
+```toml
+PublishRaw = true
+```
+
+publishes every changed 203-byte reply as lowercase hex to
+`panasonic_heat_pump/raw/main` (and `raw/extra` for the extra data block), for
+recording the bytes no topic decodes yet. `Mqtt_raw_base` replaces
+`panasonic_heat_pump/raw`. Off by default: on a running pump almost every reply
+differs from the one before (CE-038).
+
 ## Home Assistant discovery
 
 With `HAAutoDiscover=true` (the default in the sample file) the collector

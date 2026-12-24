@@ -1185,3 +1185,28 @@ test "link statistics are logged every 150 reads, like Go" {
     try testing.expectEqual(@as(u64, 150), h.link.stats.total_reads);
     try testing.expect(h.logged("Total reads: 150, good reads: 150 (100.00%)"));
 }
+
+test "raw: accepted replies are published whole, a dropped 0x21 frame is not" {
+    const h = &harness;
+    h.initWith(.{ .poll_ms = 1_000 }, .{ .topic_base = "panasonic_heat_pump/main", .publish_raw = true });
+    _ = h.lp.step();
+    h.port.feed(&extraFrame()); // nobody asked for it
+    h.port.feed(&realFrame());
+    _ = h.advance(1_000);
+    try testing.expectEqual(@as(u64, 1), h.lp.stats.extra_dropped);
+    try testing.expect(h.lastOn("panasonic_heat_pump/raw/extra") == null);
+    try testing.expectEqualStrings(REAL_J_SERIES_FRAME_HEX, h.lastOn("panasonic_heat_pump/raw/main").?.valueStr());
+
+    // A pump with the block: its answer to an extra query is published too.
+    h.initWith(.{ .poll_ms = 1_000 }, .{ .topic_base = "panasonic_heat_pump/main", .publish_raw = true });
+    _ = h.lp.step();
+    for (0..2) |_| {
+        h.port.feed(&advertisingFrame());
+        _ = h.advance(1_000);
+    }
+    h.port.feed(&extraFrame());
+    _ = h.advance(1_000);
+    try testing.expectEqual(@as(u64, 1), h.lp.stats.extra_frames);
+    const extra = h.lastOn("panasonic_heat_pump/raw/extra") orelse return error.Missing;
+    try testing.expectEqualStrings("71c80121", extra.valueStr()[0..8]);
+}

@@ -215,6 +215,8 @@ pub const Daemon = struct {
                 // identifier inside them.
                 .a2m = out.cfg.aquarea2mqtt_compatible,
                 .a2m_pump_id = out.cfg.aquarea2mqtt_pump_id.slice(),
+                .publish_raw = out.cfg.publish_raw,
+                .raw_base = out.cfg.mqtt_raw_base.slice(),
             },
             .extra_block = out.cfg.extra_data_block.enabled(),
         });

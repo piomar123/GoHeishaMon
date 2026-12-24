@@ -23,6 +23,7 @@
 const std = @import("std");
 const curves = @import("curves.zig");
 const frame = @import("frame.zig");
+const raw_topic = @import("raw.zig");
 const topics = @import("topics.zig");
 
 /// Room for any decoder output plus a terminator-sized margin.
@@ -55,6 +56,10 @@ pub const Options = struct {
     a2m: bool = false,
     /// `Aquarea2mqttPumpID`, part of `aquarea/state/<pump_id>/<Name>`.
     a2m_pump_id: []const u8 = "",
+    /// `PublishRaw`: also publish every changed reply whole, as hex (CE-038).
+    publish_raw: bool = false,
+    /// `Mqtt_raw_base`: where to; empty means beside the topic base (`raw_topic.topic`).
+    raw_base: []const u8 = "",
 };
 
 /// Telemetry values must never be retained: a fresh subscriber should not get
@@ -108,6 +113,9 @@ pub const Cache = struct {
     /// The curves as last published, the same way: empty means never.
     curves_value: [curves.MAX_STATE_LEN]u8 = undefined,
     curves_len: usize = 0,
+    /// The packets last published raw, one per `raw_topic.Kind`.
+    raw_packets: [2][frame.DATA_MESSAGE_LENGTH]u8 = undefined,
+    raw_known: [2]bool = .{ false, false },
     /// Topic values handed to the sink.
     published: u64 = 0,
     /// Values the sink refused; they are retried with the next frame.
@@ -118,6 +126,7 @@ pub const Cache = struct {
         @memset(&self.lens, 0);
         @memset(&self.extra_lens, 0);
         self.curves_len = 0;
+        self.raw_known = .{ false, false };
     }
 
     /// Last published value of a slot, empty when nothing has been sent yet.
@@ -219,6 +228,23 @@ pub const Cache = struct {
         return true;
     }
 
+    /// With `PublishRaw`, publishes a reply whole, as lowercase hex, when it differs
+    /// from the last one of its kind. False when the sink refused it; the next frame,
+    /// changed or not, is offered then.
+    pub fn emitRaw(self: *Cache, kind: raw_topic.Kind, data: []const u8, opts: Options, sink: Sink) bool {
+        if (!opts.publish_raw) return true;
+        const packet = data[0..frame.DATA_MESSAGE_LENGTH];
+        const slot = @intFromEnum(kind);
+        if (self.raw_known[slot] and std.mem.eql(u8, &self.raw_packets[slot], packet)) return true;
+        var topic: [MAX_TOPIC_LEN]u8 = undefined;
+        const name = raw_topic.topic(&topic, opts.raw_base, opts.topic_base, kind) orelse return false;
+        const hex = std.fmt.bytesToHex(packet, .lower);
+        if (!sink.emit(sink.ptr, .{ .topic = name, .value = &hex, .qos = QOS, .retained = RETAINED })) return false;
+        self.raw_packets[slot] = packet.*;
+        self.raw_known[slot] = true;
+        return true;
+    }
+
     /// Compatibility publish: the native topic first, then the upper-cased
     /// Aquarea2mqtt one, both of which must be accepted before the cache is
     /// updated. Go publishes them unconditionally in this same order.
@@ -281,7 +307,7 @@ fn a2mTopicName(buf: *[MAX_TOPIC_LEN]u8, pump_id: []const u8, name: []const u8) 
     return out;
 }
 
-fn join(buf: *[MAX_TOPIC_LEN]u8, base: []const u8, name: []const u8) ?[]const u8 {
+pub fn join(buf: *[MAX_TOPIC_LEN]u8, base: []const u8, name: []const u8) ?[]const u8 {
     if (base.len + 1 + name.len > buf.len) return null;
     var out = buf[0 .. base.len + 1 + name.len];
     @memcpy(out[0..base.len], base);
@@ -650,4 +676,58 @@ test "Curves is published once, again after reset, and again if the sink refused
     cache.reset();
     try testing.expect(cache.emitCurves(&data, opts, out.sink()));
     try testing.expectEqual(@as(usize, 3), out.count);
+}
+
+test "a raw packet is 406 lowercase hex characters equal to the frame" {
+    var cache = Cache{};
+    var out = LastMessage{};
+    var data = curvesFrame();
+    data[0] = 0x71;
+    data[202] = 0xEF;
+    const opts = Options{ .topic_base = "panasonic_heat_pump/main", .publish_raw = true };
+    try testing.expect(cache.emitRaw(.main, &data, opts, out.sink()));
+    try testing.expectEqualStrings("panasonic_heat_pump/raw/main", out.topic[0..out.topic_len]);
+    try testing.expectEqual(@as(usize, 406), out.value_len);
+    try testing.expectEqualStrings("71", out.value[0..2]);
+    try testing.expectEqualStrings("ef", out.value[404..406]);
+    var back: [frame.DATA_MESSAGE_LENGTH]u8 = undefined;
+    try testing.expectEqualSlices(u8, &data, try std.fmt.hexToBytes(&back, out.value[0..out.value_len]));
+    try testing.expectEqual(@as(u8, 0), out.qos);
+    try testing.expect(!out.retained);
+}
+
+test "raw: identical packets are silent, a reset repeats, a refusal is retried" {
+    var cache = Cache{};
+    var out = LastMessage{};
+    // All zeros: the first packet counts as new even if it equals an empty buffer.
+    var data = frameOf(0);
+    const opts = Options{ .topic_base = "hp", .publish_raw = true, .raw_base = "x/y" };
+
+    out.refuse = true;
+    try testing.expect(!cache.emitRaw(.main, &data, opts, out.sink()));
+    out.refuse = false;
+    try testing.expect(cache.emitRaw(.main, &data, opts, out.sink()));
+    try testing.expect(cache.emitRaw(.main, &data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 1), out.count);
+
+    // The kinds are tracked apart.
+    try testing.expect(cache.emitRaw(.extra, &data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 2), out.count);
+    try testing.expectEqualStrings("x/y/extra", out.topic[0..out.topic_len]);
+
+    data[100] = 1;
+    try testing.expect(cache.emitRaw(.main, &data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 3), out.count);
+
+    cache.reset();
+    try testing.expect(cache.emitRaw(.main, &data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 4), out.count);
+}
+
+test "raw: nothing is published unless PublishRaw is set" {
+    var cache = Cache{};
+    var out = LastMessage{};
+    const data = frameOf(1);
+    try testing.expect(cache.emitRaw(.main, &data, .{ .topic_base = "hp" }, out.sink()));
+    try testing.expectEqual(@as(usize, 0), out.count);
 }

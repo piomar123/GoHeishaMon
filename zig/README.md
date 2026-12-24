@@ -13,6 +13,7 @@ protocol, verified against Go oracle fixtures.
 | `topics` | Data-driven decode table for all 144 topic slots, HeishaMon value strings (CE-035) | `src/topics.zig` |
 | `commands` | Byte-exact encoding for all `Set*` commands + raw hex path | `src/commands.zig` |
 | `curves` | `SetCurves` JSON to frame bytes, frame to `Curves` JSON | `src/curves.zig` |
+| `raw` | Topic of the raw replies (`PublishRaw`) | `src/raw.zig` |
 | `policy` | Readonly enforcement, input validation before enqueue | `src/policy.zig` |
 | `queue` | FIFO, bounded 256, expiry 120s, injectable clock | `src/queue.zig` |
 

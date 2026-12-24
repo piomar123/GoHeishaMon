@@ -25,6 +25,7 @@ comptime {
     _ = @import("serial_posix.zig");
     _ = @import("config.zig");
     _ = @import("telemetry.zig");
+    _ = @import("raw.zig");
     _ = @import("loop.zig");
     _ = @import("entropy.zig");
     _ = @import("progress.zig");

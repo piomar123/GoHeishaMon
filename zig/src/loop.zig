@@ -348,6 +348,7 @@ pub const Loop = struct {
         const sink = telemetry.Sink{ .ptr = @ptrCast(self), .emit = publishMessage };
         // Ahead of the topics: a full publish is more than the outbox holds, and what
         // comes last would wait until every topic has gone out.
+        if (!self.cache.emitRaw(.main, data, self.topics, sink)) self.stats.telemetry_deferred += 1;
         if (!self.cache.emitCurves(data, self.topics, sink)) self.stats.telemetry_deferred += 1;
         const before = self.cache.refused;
         const changed = self.cache.decode(data, self.topics, sink);
@@ -376,6 +377,7 @@ pub const Loop = struct {
     fn publishExtra(self: *Loop, data: []const u8) void {
         if (!self.extra_detected or data.len != frame.DATA_MESSAGE_LENGTH) return;
         const sink = telemetry.Sink{ .ptr = @ptrCast(self), .emit = publishMessage };
+        if (!self.cache.emitRaw(.extra, data, self.topics, sink)) self.stats.telemetry_deferred += 1;
         const before = self.cache.refused;
         const changed = self.cache.decodeExtra(data, self.topics, sink);
         if (self.cache.refused > before) {

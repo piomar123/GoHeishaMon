@@ -667,6 +667,15 @@ test "a payload the encoder rejects never reaches the queue" {
     try testing.expect(h.logs.mentions("command SetDHWTemp = \"49.0\" queued"));
 }
 
+test "PublishRaw and Mqtt_raw_base reach the loop" {
+    var h = Harness{};
+    h.build(base_config);
+    try testing.expect(!h.d.lp.topics.publish_raw);
+    h.build(base_config ++ "\nPublishRaw = true\nMqtt_raw_base = \"x/y\"\n");
+    try testing.expect(h.d.lp.topics.publish_raw);
+    try testing.expectEqualStrings("x/y", h.d.lp.topics.raw_base);
+}
+
 test "a message that is not one of ours is counted and ignored" {
     var h = Harness{};
     h.build(base_config);

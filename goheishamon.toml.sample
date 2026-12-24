@@ -26,5 +26,8 @@ HAAutoDiscover=true
 # Read the extra power block from K/L series pumps that advertise it (HeishaMon's
 # extra/ topics). Pumps without it are never asked. Default true.
 # ExtraDataBlock=true
+# Publish every changed heat pump reply whole, as hex, to <raw base>/main. Default false.
+# PublishRaw=true
+# Mqtt_raw_base="panasonic_heat_pump/raw"
 # Bottom LED on the CZ-TAW1B (v2 only): "link" (default, alias "cn-cnt"), "network" or "off".
 # LedMode="link"

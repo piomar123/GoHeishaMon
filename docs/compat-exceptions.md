@@ -385,6 +385,16 @@ Each entry has:
 | Rationale | One command changes a curve in one frame; four separate ones would run the pump on half-changed curves in between. Refusing an unknown key catches a typo that would otherwise change nothing and say nothing. |
 | Test | `curves.test.a partial SetCurves changes only the bytes named`, `curves.test.a full SetCurves maps all 16 values`, `curves.test.bad SetCurves payloads are refused`, `curves.test.Curves state is one line of the SetCurves JSON, and encodes back to the same bytes`, `telemetry.test.Curves is published once, again after reset, and again if the sink refused it`, `policy_test.test.SetCurves is refused when Readonly is set`, `daemon_test.test.a full SetCurves, longer than 300 bytes, reaches the queue` |
 
+### CE-038: `PublishRaw` publishes the heat pump replies whole
+
+| Field | Value |
+| --- | --- |
+| Category | Correctness |
+| Go behavior | No such option; the raw frame is visible only in debug logs. |
+| Zig behavior | With `PublishRaw = true` (default `false`) every 203-byte reply that differs from the last one of its kind is published as 406 lowercase hex characters, checksum included, to `<raw base>/main`, or `<raw base>/extra` for the extra data block (CE-033). It is repeated after `ForceRefreshTime`. QoS 0, not retained. `Mqtt_raw_base` sets the raw base; by default it is `raw` beside a topic base ending in `/main` (`panasonic_heat_pump/raw`), and `<Mqtt_topic_base>/raw` for any other. Only replies the collector accepts are published: a `0x21` frame nobody asked for is not. Nothing extra is sent to the pump. |
+| Rationale | Several bytes of the frame are still undocumented. Recording whole frames beside the decoded values is how they get identified, and it needs no second device on the serial line. Off by default, because on a busy pump nearly every reply differs. |
+| Test | `raw.test.raw topic base`, `telemetry.test.a raw packet is 406 lowercase hex characters equal to the frame`, `telemetry.test.raw: identical packets are silent, a reset repeats, a refusal is retried`, `telemetry.test.raw: nothing is published unless PublishRaw is set`, `config_test.test.PublishRaw and Mqtt_raw_base are known keys, off and empty by default`, `loop_test.test.raw: accepted replies are published whole, a dropped 0x21 frame is not` |
+
 ## Valid input parity
 
 No deviations are permitted on valid inputs, other than the decoding corrections of

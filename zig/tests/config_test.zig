@@ -124,3 +124,16 @@ test "unknown keys are ignored and reported in document order" {
     ;
     try parseFixture("testdata/config_unknown_keys.json", text);
 }
+
+test "PublishRaw and Mqtt_raw_base are known keys, off and empty by default" {
+    const testing = std.testing;
+    const none = config.parse("");
+    try testing.expect(!none.config.publish_raw);
+    try testing.expectEqual(@as(usize, 0), none.config.mqtt_raw_base.len);
+
+    const set = config.parse("PublishRaw = true\nMqtt_raw_base = \"x/y\"\n");
+    try testing.expect(!set.failed());
+    try testing.expectEqual(@as(usize, 0), set.undecoded_len);
+    try testing.expect(set.config.publish_raw);
+    try testing.expectEqualStrings("x/y", set.config.mqtt_raw_base.slice());
+}

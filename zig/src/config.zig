@@ -96,6 +96,12 @@ pub const Config = struct {
     /// power topics) from a pump that advertises it. Not a Go key; on by default
     /// because a pump that does not advertise the block is never asked (CE-033).
     extra_data_block: OnByDefault = .on,
+    /// `PublishRaw`: publish every changed heat pump reply whole, as hex. Not a Go key
+    /// (CE-038).
+    publish_raw: bool = false,
+    /// `Mqtt_raw_base`: topic base for `PublishRaw`; empty means `raw` beside
+    /// `Mqtt_topic_base`.
+    mqtt_raw_base: Str = .{},
 };
 
 /// A boolean option that is on unless the file turns it off. Its zero value is
@@ -233,6 +239,8 @@ const Field = enum {
     sleep_after_command,
     ha_auto_discover,
     extra_data_block,
+    publish_raw,
+    mqtt_raw_base,
     led_mode,
 
     const Spec = struct { name: []const u8, field: Field };
@@ -261,6 +269,8 @@ const Field = enum {
         .{ .name = "SleepAfterCommand", .field = .sleep_after_command },
         .{ .name = "HAAutoDiscover", .field = .ha_auto_discover },
         .{ .name = "ExtraDataBlock", .field = .extra_data_block },
+        .{ .name = "PublishRaw", .field = .publish_raw },
+        .{ .name = "Mqtt_raw_base", .field = .mqtt_raw_base },
         // Read only by goheishamon-buttons (bottom LED); known here so it is not reported as unknown.
         .{ .name = "LedMode", .field = .led_mode },
     };
@@ -416,6 +426,8 @@ fn assign(cfg: *Config, field: Field, v: Value) ParseError!void {
         .sleep_after_command => cfg.sleep_after_command = try asInteger(v),
         .ha_auto_discover => cfg.ha_auto_discover = try asBoolean(v),
         .extra_data_block => cfg.extra_data_block = if (try asBoolean(v)) .on else .off,
+        .publish_raw => cfg.publish_raw = try asBoolean(v),
+        .mqtt_raw_base => cfg.mqtt_raw_base = try asString(v),
         .led_mode => {},
     }
 }
