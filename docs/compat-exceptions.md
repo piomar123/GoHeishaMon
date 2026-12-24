@@ -405,6 +405,16 @@ Each entry has:
 | Rationale | A shell script on the device can tell a pump that answers from one that does not by the age of a file, with no MQTT client, and independently of the broker. The path belongs on a RAM filesystem: a write per second would wear out flash. |
 | Test | `heartbeat.test.touch creates the file, and refreshes the time of one that exists`, `heartbeat.test.touch says no when the file cannot be written`, `daemon_test.test.a valid packet touches the heartbeat file, an idle step does not`, `daemon_test.test.no HeartbeatFile, no touch`, `daemon_test.test.a heartbeat file that cannot be written is logged once and polling goes on`, `config_test.test.HeartbeatFile is a known key, empty by default` |
 
+### CE-040: Every value is published again after a reconnect
+
+| Field | Value |
+| --- | --- |
+| Category | Reliability |
+| Go behavior | Only values that change are published, and all of them every `ForceRefreshTime`. After a reconnect the rest wait for that. |
+| Zig behavior | When the MQTT session comes back, the next frame publishes every topic again, including the curves, the extra block and the raw packet when those are on. The first connection after a start needs nothing extra. |
+| Rationale | The values are QoS 0 and not retained. A restarted broker has none of them, so with a long `ForceRefreshTime` a subscriber that restarted with it would show most entities as unknown until then. The cost is one burst per reconnect. |
+| Test | `daemon_test.test.coming back online publishes unchanged values again`, integration scenario `aquarea` |
+
 ## Valid input parity
 
 No deviations are permitted on valid inputs, other than the decoding corrections of

@@ -448,6 +448,9 @@ pub const Daemon = struct {
         var buf: [96]u8 = undefined;
         const how = self.opts.broker.describe(self.opts.broker.ptr, &buf);
         self.logf(.info, "broker online ({s}) after {d}ms", .{ how, now_ms -| self.boot_ms });
+        // The values too (CE-040): they are not retained either, and those that did not
+        // change during the outage would otherwise wait for `ForceRefreshTime`.
+        if (self.stats.broker_cycles_online > 1) self.lp.cache.reset();
         if (self.cfg.ha_auto_discover) self.startDiscovery();
     }
 

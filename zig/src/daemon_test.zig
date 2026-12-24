@@ -829,6 +829,41 @@ test "status outranks telemetry in the outbox" {
     try testing.expectEqual(mqtt.PRIORITY_NORMAL, h.d.sess.queuedPriority("panasonic_heat_pump/main/Heating_Power") orelse return error.Fail);
 }
 
+test "coming back online publishes unchanged values again" {
+    const topic = "panasonic_heat_pump/main/Main_Inlet_Temp";
+    const f = dataFrame();
+    var h = Harness{};
+    h.build(base_config);
+    try h.comeOnline();
+    // One message leaves per step: enough steps for all of them.
+    for (0..250) |_| {
+        h.serial.feed(&f);
+        h.step();
+    }
+    try testing.expect(std.mem.indexOf(u8, h.brk.written(), topic) != null);
+
+    // Unchanged values are silent while the session lasts.
+    h.brk.reset();
+    for (0..5) |_| {
+        h.serial.feed(&f);
+        h.step();
+    }
+    try testing.expect(std.mem.indexOf(u8, h.brk.written(), topic) == null);
+
+    // A restarted broker, and whoever subscribes to it, has none of them.
+    h.brk.lb.st = .failed;
+    h.step();
+    try testing.expect(!h.d.sess.isOnline());
+    h.brk.lb.st = .ready;
+    h.settle(5);
+    try h.comeOnline();
+    for (0..250) |_| {
+        h.serial.feed(&f);
+        h.step();
+    }
+    try testing.expect(std.mem.indexOf(u8, h.brk.written(), topic) != null);
+}
+
 // ---------------------------------------------------------------------------
 // Heartbeat file
 // ---------------------------------------------------------------------------
