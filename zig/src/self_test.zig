@@ -15,6 +15,7 @@ comptime {
     _ = @import("decoders.zig");
     _ = @import("topics.zig");
     _ = @import("commands.zig");
+    _ = @import("curves.zig");
     _ = @import("policy.zig");
     _ = @import("queue.zig");
     _ = @import("discovery.zig");

@@ -21,6 +21,7 @@
 /// decoders in `decoders.zig` produce at most 29 bytes), and the tests assert it.
 
 const std = @import("std");
+const curves = @import("curves.zig");
 const frame = @import("frame.zig");
 const topics = @import("topics.zig");
 
@@ -104,7 +105,10 @@ pub const Cache = struct {
     /// The same, for the extra data block.
     extra_values: [NUMBER_OF_EXTRA_TOPICS][MAX_VALUE_LEN]u8 = undefined,
     extra_lens: [NUMBER_OF_EXTRA_TOPICS]u8 = [_]u8{0} ** NUMBER_OF_EXTRA_TOPICS,
-    /// Values handed to the sink.
+    /// The curves as last published, the same way: empty means never.
+    curves_value: [curves.MAX_STATE_LEN]u8 = undefined,
+    curves_len: usize = 0,
+    /// Topic values handed to the sink.
     published: u64 = 0,
     /// Values the sink refused; they are retried with the next frame.
     refused: u64 = 0,
@@ -113,6 +117,7 @@ pub const Cache = struct {
     pub fn reset(self: *Cache) void {
         @memset(&self.lens, 0);
         @memset(&self.extra_lens, 0);
+        self.curves_len = 0;
     }
 
     /// Last published value of a slot, empty when nothing has been sent yet.
@@ -197,6 +202,21 @@ pub const Cache = struct {
             changed += 1;
         }
         return changed;
+    }
+
+    /// Publishes all heat and cool curves as one JSON value on `<base>/Curves` when
+    /// one of them changed (CE-037). False when the sink refused it; the next frame
+    /// offers it again.
+    pub fn emitCurves(self: *Cache, data: []const u8, opts: Options, sink: Sink) bool {
+        var buf: [curves.MAX_STATE_LEN]u8 = undefined;
+        const val = curves.state(data, &buf);
+        if (std.mem.eql(u8, self.curves_value[0..self.curves_len], val)) return true;
+        var topic: [MAX_TOPIC_LEN]u8 = undefined;
+        const name = join(&topic, opts.topic_base, "Curves") orelse return false;
+        if (!sink.emit(sink.ptr, .{ .topic = name, .value = val, .qos = QOS, .retained = RETAINED })) return false;
+        @memcpy(self.curves_value[0..val.len], val);
+        self.curves_len = val.len;
+        return true;
     }
 
     /// Compatibility publish: the native topic first, then the upper-cased
@@ -564,4 +584,70 @@ test "a refusing sink stops the extra diff and keeps the old values" {
     try testing.expectEqual(@as(u64, 1), cache.refused);
     rec.accept = std.math.maxInt(usize);
     try testing.expectEqual(@as(usize, 4), cache.decodeExtra(&f, .{}, rec.sink()));
+}
+
+/// The curve bytes of a captured frame: zone 2's low heating target is 32 C.
+fn curvesFrame() [frame.DATA_MESSAGE_LENGTH]u8 {
+    var data = frameOf(0x80);
+    @memcpy(data[75..83], &[_]u8{ 173, 163, 108, 135, 173, 160, 108, 135 });
+    return data;
+}
+
+/// Keeps the last message whole; `Recorder`'s value slots are sized for topics.
+const LastMessage = struct {
+    topic: [MAX_TOPIC_LEN]u8 = undefined,
+    topic_len: usize = 0,
+    value: [1024]u8 = undefined,
+    value_len: usize = 0,
+    qos: u8 = 0xFF,
+    retained: bool = true,
+    count: usize = 0,
+    refuse: bool = false,
+
+    fn sink(self: *LastMessage) Sink {
+        return .{ .ptr = @ptrCast(self), .emit = push };
+    }
+    fn push(ptr: *anyopaque, e: Emit) bool {
+        const self: *LastMessage = @ptrCast(@alignCast(ptr));
+        if (self.refuse) return false;
+        @memcpy(self.topic[0..e.topic.len], e.topic);
+        self.topic_len = e.topic.len;
+        @memcpy(self.value[0..e.value.len], e.value);
+        self.value_len = e.value.len;
+        self.qos = e.qos;
+        self.retained = e.retained;
+        self.count += 1;
+        return true;
+    }
+};
+
+test "Curves is published once, again after reset, and again if the sink refused it" {
+    var cache = Cache{};
+    var out = LastMessage{};
+    var data = curvesFrame();
+    const opts = Options{ .topic_base = "panasonic_heat_pump/main" };
+
+    out.refuse = true;
+    try testing.expect(!cache.emitCurves(&data, opts, out.sink()));
+    out.refuse = false;
+    try testing.expect(cache.emitCurves(&data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 1), out.count);
+    try testing.expectEqualStrings("panasonic_heat_pump/main/Curves", out.topic[0..out.topic_len]);
+    try testing.expect(std.mem.indexOf(u8, out.value[0..out.value_len], "\"zone2\":{\"heat\":{\"target\":{\"high\":45,\"low\":32}") != null);
+    try testing.expectEqual(@as(u8, 0), out.qos);
+    try testing.expect(!out.retained);
+
+    // Unchanged: silent, also when a byte outside the curves moves.
+    data[10] +%= 1;
+    try testing.expect(cache.emitCurves(&data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 1), out.count);
+
+    data[80] = 128 + 33;
+    try testing.expect(cache.emitCurves(&data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 2), out.count);
+    try testing.expect(std.mem.indexOf(u8, out.value[0..out.value_len], "\"low\":33}") != null);
+
+    cache.reset();
+    try testing.expect(cache.emitCurves(&data, opts, out.sink()));
+    try testing.expectEqual(@as(usize, 3), out.count);
 }

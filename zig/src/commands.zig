@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const checksum = @import("checksum.zig");
+const curves = @import("curves.zig");
 
 pub const COMMAND_PAYLOAD_LEN: usize = 110;
 pub const COMMAND_FRAME_LEN: usize = 111; // payload + checksum
@@ -64,6 +65,7 @@ pub const CommandId = enum {
     set_z1_cool_request_temp,
     set_z2_heat_request_temp,
     set_z2_cool_request_temp,
+    set_curves,
     send_raw_value,
 };
 
@@ -96,6 +98,7 @@ pub fn encodeCommand(id: CommandId, input: []const u8, out: []u8) ![]const u8 {
         .set_z1_cool_request_temp => try encodeSetZ1CoolRequestTemperature(input, out),
         .set_z2_heat_request_temp => try encodeSetZ2HeatRequestTemperature(input, out),
         .set_z2_cool_request_temp => try encodeSetZ2CoolRequestTemperature(input, out),
+        .set_curves => try curves.encodeSetCurves(input, out),
         .send_raw_value => return encodeSendRawValue(input, out),
     }
 

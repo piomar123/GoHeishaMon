@@ -55,7 +55,7 @@ pub const MAX_RX: usize = MAX_PACKET + 64;
 
 /// Outgoing buffer bound. A publish is the biggest thing the session writes
 /// one-at-a-time, but a SUBSCRIBE carries every filter in one packet: this daemon
-/// asks for fifteen of them, each with a two-byte length and up to `MAX_TOPIC`
+/// asks for sixteen of them or more, each with a two-byte length and up to `MAX_TOPIC`
 /// bytes, plus one return-code byte apiece. Sizing `tx` from the publish alone
 /// would make the subscribe fail and the session never come online.
 pub const MAX_TX: usize = MAX_PACKET +
@@ -64,7 +64,7 @@ pub const MAX_TX: usize = MAX_PACKET +
 /// loop retries with the next frame.
 pub const OUTBOX_LEN: usize = 48;
 /// Mirrors `MQTT_SUB_UNSUB_MAX_VECTORS` in `lib-config/core_mqtt_config.h`.
-pub const MAX_SUBSCRIPTIONS: usize = 16;
+pub const MAX_SUBSCRIPTIONS: usize = 24;
 /// Size coreMQTT requires for PUBACK/PUBREC/PUBREL/PUBCOMP.
 const ACK_SIZE: usize = c.MQTT_PUBLISH_ACK_PACKET_SIZE;
 /// How many inbound QoS 2 handshakes are remembered at once.

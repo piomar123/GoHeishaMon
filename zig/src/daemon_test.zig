@@ -517,11 +517,11 @@ test "every set topic is subscribed at QoS 2, with the compatibility filter" {
     var h = Harness{};
     h.build(base_config);
     const pkt = try h.subscribePacket();
-    // 15 filters: 14 commands, plus the aquarea wildcard the Go daemon keeps.
+    // Every command, plus the aquarea wildcard the Go daemon keeps.
     try testing.expectEqual(@as(usize, daemon.Commands.len + 1), h.d.sess.sub_count);
     var i: usize = 2; // past the packet identifier
     var seen: usize = 0;
-    var names: [16][]const u8 = undefined;
+    var names: [mqtt.MAX_SUBSCRIPTIONS][]const u8 = undefined;
     while (i + 2 <= pkt.bytes.len) {
         const len = (@as(usize, pkt.bytes[i]) << 8) | pkt.bytes[i + 1];
         const name = pkt.bytes[i + 2 ..][0..len];
@@ -593,6 +593,27 @@ test "a set command is encoded and queued for the serial link" {
     h.deliver("SetZ1HeatRequestTemperature", "52");
     try testing.expectEqual(@as(usize, 2), h.d.lp.commands.count);
     try testing.expectEqual(@as(u64, 2), h.d.stats.commands_queued);
+}
+
+test "a full SetCurves, longer than 300 bytes, reaches the queue" {
+    var h = Harness{};
+    h.build(base_config);
+    const zone = "{\"heat\":{\"target\":{\"high\":45,\"low\":35},\"outside\":{\"high\":15,\"low\":-20}}," ++
+        "\"cool\":{\"target\":{\"high\":15,\"low\":10},\"outside\":{\"high\":30,\"low\":20}}}";
+    const json = "{\"zone1\":" ++ zone ++ ",\"zone2\":" ++ zone ++ "}";
+    try testing.expect(json.len > 300);
+    h.deliver("SetCurves", json);
+    try testing.expectEqual(@as(usize, 1), h.d.lp.commands.count);
+    try testing.expectEqual(@as(u8, 173), h.d.scratch[75]);
+    try testing.expectEqual(@as(u8, 163), h.d.scratch[80]);
+    // The log line is cut, not dropped.
+    try testing.expect(h.logs.mentions("command SetCurves = \"{\"zone1\":{\"heat\""));
+    try testing.expect(h.logs.mentions("...\" queued"));
+    try testing.expect(!h.logs.mentions("log line too long"));
+
+    h.deliver("SetCurves", "{" ++ " " ** 512 ++ json[1..]);
+    try testing.expectEqual(@as(usize, 1), h.d.lp.commands.count);
+    try testing.expectEqual(daemon.Daemon.Refusal.bad_payload, h.d.last_refusal);
 }
 
 test "readonly refuses every mutating command" {

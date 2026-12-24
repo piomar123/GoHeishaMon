@@ -375,6 +375,16 @@ Each entry has:
 | Rationale | The bytes are in every reply already, and HeishaMon dashboards use them. |
 | Test | `topic_test.test.the topics after TOP94 are HeishaMon's TOP95 to TOP143`, `topic_test.test.topic table metadata from fixture`, `topic_test.test.every value of the captured packet matches the Go build`, `discovery_test.test.all sensor payloads are valid JSON` |
 
+### CE-037: `SetCurves` and the `Curves` state topic
+
+| Field | Value |
+| --- | --- |
+| Category | Correctness |
+| Go behavior | No command sets the heat and cool curves; they are published as sixteen separate topics. |
+| Zig behavior | `<set_base>/SetCurves` takes HeishaMon's JSON with any subset of the sixteen values (see `docs/configuration.md`). Values left out stay `0x00` in the frame, which the pump reads as "keep". The whole command is refused when the JSON has an unknown or repeated key, a string or fraction where a number belongs, anything after the object, a value outside -127..127 (-128 would encode as "keep"), or no value at all. It obeys `Readonly`, and a retained message is ignored, as for every command. `<Mqtt_topic_base>/Curves` publishes all sixteen values in the same JSON whenever one changes and after `ForceRefreshTime`, QoS 0, not retained. The limit for a command payload is 512 bytes instead of 256, because a full `SetCurves` is a little over 300; the "queued" log line shows the first 128. |
+| Rationale | One command changes a curve in one frame; four separate ones would run the pump on half-changed curves in between. Refusing an unknown key catches a typo that would otherwise change nothing and say nothing. |
+| Test | `curves.test.a partial SetCurves changes only the bytes named`, `curves.test.a full SetCurves maps all 16 values`, `curves.test.bad SetCurves payloads are refused`, `curves.test.Curves state is one line of the SetCurves JSON, and encodes back to the same bytes`, `telemetry.test.Curves is published once, again after reset, and again if the sink refused it`, `policy_test.test.SetCurves is refused when Readonly is set`, `daemon_test.test.a full SetCurves, longer than 300 bytes, reaches the queue` |
+
 ## Valid input parity
 
 No deviations are permitted on valid inputs, other than the decoding corrections of

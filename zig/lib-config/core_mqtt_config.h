@@ -28,6 +28,6 @@
 /* Largest number of topic filters in one SUBSCRIBE. The daemon subscribes to its
  * command topics in a single packet; see `mqtt.MAX_SUBSCRIPTIONS`, which is the
  * Zig-side copy of this bound. */
-#define MQTT_SUB_UNSUB_MAX_VECTORS              ( 16U )
+#define MQTT_SUB_UNSUB_MAX_VECTORS              ( 24U )
 
 #endif /* CORE_MQTT_CONFIG_H */

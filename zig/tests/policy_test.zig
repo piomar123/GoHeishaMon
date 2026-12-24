@@ -24,6 +24,7 @@ test "readonly rejects all commands" {
         .set_z1_cool_request_temp,
         .set_z2_heat_request_temp,
         .set_z2_cool_request_temp,
+        .set_curves,
         .send_raw_value,
     };
 
@@ -63,4 +64,21 @@ test "frame length validation" {
     try std.testing.expect(pol.validateFrameLength(110));
     try std.testing.expect(!pol.validateFrameLength(0));
     try std.testing.expect(!pol.validateFrameLength(1));
+}
+
+test "SetCurves is refused when Readonly is set" {
+    const payload = "{\"zone2\":{\"heat\":{\"target\":{\"low\":32}}}}";
+    var out: [256]u8 = undefined;
+    try std.testing.expectError(
+        pol.PolicyError.ReadonlyEnforced,
+        pol.validateAndEncode(.{ .readonly = true }, .set_curves, payload, &out),
+    );
+    const frame = try pol.validateAndEncode(.{ .readonly = false }, .set_curves, payload, &out);
+    try std.testing.expectEqual(@as(usize, commands.COMMAND_PAYLOAD_LEN), frame.len);
+    try std.testing.expectEqualSlices(u8, &.{ 0xF1, 0x6C, 0x01, 0x10 }, frame[0..4]);
+    try std.testing.expectEqual(@as(u8, 160), frame[80]);
+    try std.testing.expectError(
+        pol.PolicyError.InvalidValue,
+        pol.validateAndEncode(.{ .readonly = false }, .set_curves, "{}", &out),
+    );
 }

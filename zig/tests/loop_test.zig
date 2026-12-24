@@ -253,8 +253,8 @@ fn optionalFrame() [frame.OPTIONAL_MESSAGE_LENGTH]u8 {
 const Sent = struct {
     topic: [telemetry.MAX_TOPIC_LEN]u8 = undefined,
     topic_len: u16 = 0,
-    value: [64]u8 = undefined,
-    value_len: u8 = 0,
+    value: [512]u8 = undefined, // the session's payload limit
+    value_len: u16 = 0,
     qos: u8 = 0,
     retained: bool = false,
 
@@ -705,7 +705,7 @@ test "a full outbox defers telemetry without stopping the poll" {
     }
     try testing.expectEqual(@as(usize, 5), h.port.frames_sent());
     try testing.expectEqual(@as(u64, 5), h.lp.stats.polls);
-    try testing.expectEqual(@as(u64, 5), h.lp.stats.telemetry_deferred);
+    try testing.expectEqual(@as(u64, 10), h.lp.stats.telemetry_deferred); // Curves and the first topic
     try testing.expect(h.containing("serial port open"));
 
     // The broker recovers: the value it never saw is published now.
@@ -799,12 +799,13 @@ test "optional frames are counted and not decoded" {
 }
 
 test "ForceRefreshTime republishes every topic" {
+    // Every topic, and Curves.
     var h = try harnessFor(.{ .poll_ms = 1_000, .refresh_ms = 5_000 });
     const f = dataFrame(0x60);
     h.port.feed(&f);
     _ = h.lp.step();
     const first = h.telemetryCount();
-    try testing.expectEqual(@as(usize, TOPIC_COUNT), first);
+    try testing.expectEqual(@as(usize, TOPIC_COUNT + 1), first);
 
     for (0..4) |_| {
         h.port.feed(&f);
@@ -817,7 +818,7 @@ test "ForceRefreshTime republishes every topic" {
     h.port.feed(&f);
     _ = h.advance(1_000); // the refresh deadline
     try testing.expectEqual(@as(u64, 1), h.lp.stats.cache_refreshes);
-    try testing.expectEqual(@as(usize, 2 * TOPIC_COUNT), h.telemetryCount());
+    try testing.expectEqual(@as(usize, 2 * (TOPIC_COUNT + 1)), h.telemetryCount());
     try testing.expect(h.containing("force refresh"));
 }
 

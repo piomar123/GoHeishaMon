@@ -135,6 +135,26 @@ ExtraDataBlock = false
 The collector then never asks for the block, publishes nothing under `extra/`
 and drops a `0x21` frame that arrives anyway, like the Go collector (CE-033).
 
+## Heat and cool curves
+
+`<Mqtt_set_base>/SetCurves` sets the curves with HeishaMon's JSON. Name only the
+values to change; the pump keeps the others. For example, to lower zone 2's
+water temperature at the warm end of its heating curve:
+
+```json
+{"zone2":{"heat":{"target":{"low":32}}}}
+```
+
+The full form is `zone1` and `zone2`, each with `heat` and `cool`, each with
+`target` and `outside`, each with `high` and `low`, all whole degrees Celsius.
+`target` is the water temperature and `outside` the outdoor temperature it belongs
+to: `target.high` goes with `outside.low`, and `target.low` with `outside.high`. A
+payload with a misspelt key, a value outside -127..127 or no value at all is
+refused as a whole.
+
+`<Mqtt_topic_base>/Curves` publishes the current values in the same format, so
+its content can be edited and sent back (CE-037).
+
 ## Home Assistant discovery
 
 With `HAAutoDiscover=true` (the default in the sample file) the collector

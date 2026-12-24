@@ -48,11 +48,13 @@ pub const BROKER_STATE_LEN: usize = 96;
 /// Discovery documents offered to the outbox per step. Bounded so a reconnect
 /// burst cannot take every slot away from telemetry (CE-019).
 pub const DISCOVERY_PER_STEP: usize = 8;
-/// Payload ceiling for an inbound command. A raw frame is written as hex, so the
-/// longest thing the queue can hold (110 bytes) arrives as 220 characters, plus
-/// room for the whitespace the encoder trims. Anything longer is refused before
+/// Payload ceiling for an inbound command, the session's own (`mqtt.MAX_PAYLOAD`). A
+/// raw frame is at most 220 hex characters, but a `SetCurves` with all sixteen values
+/// is a little over 300 bytes, more when it is indented. Anything longer is refused before
 /// the encoder sees it, which keeps a 400 KB publish from being decoded at all.
-pub const MAX_COMMAND_PAYLOAD: usize = 256;
+pub const MAX_COMMAND_PAYLOAD: usize = mqtt.MAX_PAYLOAD;
+/// How much of a payload the "queued" log line shows; the rest is cut to fit the line.
+const MAX_LOGGED_PAYLOAD: usize = 128;
 
 /// A byte source that reads a whole file into a caller-provided buffer. Injected
 /// so the daemon's decisions can be tested without a filesystem.
@@ -612,7 +614,12 @@ pub const Daemon = struct {
         };
         self.lp.queueCommand(frame);
         self.stats.commands_queued += 1;
-        self.logf(.info, "command {s} = \"{s}\" queued", .{ cmd.name, trimmed });
+        const cut = trimmed.len > MAX_LOGGED_PAYLOAD;
+        self.logf(.info, "command {s} = \"{s}{s}\" queued", .{
+            cmd.name,
+            if (cut) trimmed[0..MAX_LOGGED_PAYLOAD] else trimmed,
+            if (cut) "..." else "",
+        });
     }
 
     // -----------------------------------------------------------------------
@@ -709,6 +716,7 @@ pub const Commands = [_]Command{
     .{ .name = "SetHolidayMode", .id = .set_holiday_mode },
     .{ .name = "SetPowerfulMode", .id = .set_powerful_mode },
     .{ .name = "SetDHWTemp", .id = .set_dhw_temp },
+    .{ .name = "SetCurves", .id = .set_curves },
     .{ .name = "SendRawValue", .id = .send_raw_value },
 };
 
