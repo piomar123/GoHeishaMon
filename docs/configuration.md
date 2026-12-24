@@ -167,6 +167,16 @@ recording the bytes no topic decodes yet. `Mqtt_raw_base` replaces
 `panasonic_heat_pump/raw`. Off by default: on a running pump almost every reply
 differs from the one before (CE-038).
 
+## Heartbeat file
+
+```toml
+HeartbeatFile = "/tmp/goheishamon.packet"
+```
+
+sets that file's modification time on every valid packet from the heat pump, so a
+script on the device can tell whether the pump answers without MQTT. Use a path
+on a RAM filesystem such as `/tmp`. Empty (the default) means no file (CE-039).
+
 ## Home Assistant discovery
 
 With `HAAutoDiscover=true` (the default in the sample file) the collector

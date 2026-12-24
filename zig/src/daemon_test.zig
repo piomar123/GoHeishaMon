@@ -56,7 +56,14 @@ const Serial = struct {
     reads: usize = 0,
     writes: usize = 0,
     closed: usize = 0,
+    /// What the port has to say; nothing, unless a test feeds it.
+    rx: [512]u8 = undefined,
+    rx_len: usize = 0,
 
+    fn feed(self: *Serial, data: []const u8) void {
+        @memcpy(self.rx[self.rx_len..][0..data.len], data);
+        self.rx_len += data.len;
+    }
     fn opener(self: *Serial) serial.Opener {
         return .{ .ptr = @ptrCast(self), .open = openFn };
     }
@@ -72,10 +79,14 @@ const Serial = struct {
         };
     }
     fn readFn(ptr: *anyopaque, buf: []u8) serial.ReadError!usize {
-        _ = buf;
         const self: *Serial = @ptrCast(@alignCast(ptr));
         self.reads += 1;
-        return serial.ReadError.WouldBlock;
+        if (self.rx_len == 0) return serial.ReadError.WouldBlock;
+        const n = @min(buf.len, self.rx_len);
+        @memcpy(buf[0..n], self.rx[0..n]);
+        std.mem.copyForwards(u8, self.rx[0 .. self.rx_len - n], self.rx[n..self.rx_len]);
+        self.rx_len -= n;
+        return n;
     }
     fn writeFn(ptr: *anyopaque, data: []const u8) serial.WriteError!usize {
         const self: *Serial = @ptrCast(@alignCast(ptr));
@@ -342,6 +353,33 @@ fn keep(buf: *[4 * 1024]u8, pkt: Packet) ?Packet {
     return Packet{ .typ = pkt.typ, .bytes = buf[0..pkt.bytes.len] };
 }
 
+/// Records heartbeat touches; `fail` is a path that cannot be written.
+const Touches = struct {
+    count: usize = 0,
+    fail: bool = false,
+    path: [64]u8 = undefined,
+    path_len: usize = 0,
+
+    fn toucher(self: *Touches) daemon.Toucher {
+        return .{ .ptr = @ptrCast(self), .touch = touchFn };
+    }
+    fn touchFn(ptr: *anyopaque, path: []const u8) bool {
+        const self: *Touches = @ptrCast(@alignCast(ptr));
+        self.count += 1;
+        @memcpy(self.path[0..path.len], path);
+        self.path_len = path.len;
+        return !self.fail;
+    }
+};
+
+/// A valid main data frame.
+fn dataFrame() [203]u8 {
+    var f = [_]u8{0} ** 203;
+    @memcpy(f[0..4], &[_]u8{ 0x71, 0xC8, 0x01, 0x10 });
+    f[202] = protocol.checksum.calcChecksum(f[0..202]);
+    return f;
+}
+
 const Harness = struct {
     d: daemon.Daemon = undefined,
     brk: Broker = .{},
@@ -349,6 +387,7 @@ const Harness = struct {
     clock: Clock = .{},
     logs: Logs = .{},
     gate: entropy.Gate = .{},
+    touches: Touches = .{},
     /// The CONNECT and SUBSCRIBE the scripted broker saw, for tests that assert on
     /// their contents instead of on the session's view of itself.
     last_connect: ?Packet = null,
@@ -373,6 +412,7 @@ const Harness = struct {
             .files = .{ .ptr = undefined, .read = Files.read },
             .broker = self.brk.hook(),
             .sink = self.logs.sink(),
+            .toucher = self.touches.toucher(),
         }, &self.d);
     }
 
@@ -707,6 +747,66 @@ test "status outranks telemetry in the outbox" {
     h.step();
     try testing.expectEqual(mqtt.PRIORITY_STATUS, h.d.sess.queuedPriority("panasonic_heat_pump/main/Status") orelse return error.Fail);
     try testing.expectEqual(mqtt.PRIORITY_NORMAL, h.d.sess.queuedPriority("panasonic_heat_pump/main/Heating_Power") orelse return error.Fail);
+}
+
+// ---------------------------------------------------------------------------
+// Heartbeat file
+// ---------------------------------------------------------------------------
+
+test "a valid packet touches the heartbeat file, an idle step does not" {
+    var h = Harness{};
+    h.build(base_config ++ "\nHeartbeatFile = \"/tmp/pump.packet\"\n");
+    h.settle(3);
+    try testing.expectEqual(@as(usize, 0), h.touches.count);
+
+    h.serial.feed(&dataFrame());
+    h.step();
+    try testing.expectEqual(@as(u64, 1), h.d.lp.stats.data_frames);
+    try testing.expectEqual(@as(usize, 1), h.touches.count);
+    try testing.expectEqualStrings("/tmp/pump.packet", h.touches.path[0..h.touches.path_len]);
+
+    h.settle(3);
+    try testing.expectEqual(@as(usize, 1), h.touches.count);
+
+    // A frame whose checksum is wrong is no sign of life.
+    var bad = dataFrame();
+    bad[202] ^= 0xFF;
+    h.serial.feed(&bad);
+    h.settle(3);
+    try testing.expectEqual(@as(usize, 1), h.touches.count);
+}
+
+test "no HeartbeatFile, no touch" {
+    var h = Harness{};
+    h.build(base_config);
+    h.step();
+    h.serial.feed(&dataFrame());
+    h.step();
+    try testing.expectEqual(@as(u64, 1), h.d.lp.stats.data_frames);
+    try testing.expectEqual(@as(usize, 0), h.touches.count);
+}
+
+test "a heartbeat file that cannot be written is logged once and polling goes on" {
+    var h = Harness{};
+    h.build(base_config ++ "\nHeartbeatFile = \"/no/such/dir/x\"\n");
+    h.step();
+    h.touches.fail = true;
+    const line = "cannot write the heartbeat file /no/such/dir/x";
+    for (0..3) |_| {
+        h.serial.feed(&dataFrame());
+        h.step();
+    }
+    try testing.expectEqual(@as(u64, 3), h.d.lp.stats.data_frames);
+    try testing.expectEqual(@as(usize, 1), h.logs.mentions_count(line));
+
+    // It works again, then breaks again: that is news.
+    h.touches.fail = false;
+    h.serial.feed(&dataFrame());
+    h.step();
+    h.touches.fail = true;
+    h.serial.feed(&dataFrame());
+    h.step();
+    try testing.expectEqual(@as(usize, 2), h.logs.mentions_count(line));
 }
 
 // ---------------------------------------------------------------------------

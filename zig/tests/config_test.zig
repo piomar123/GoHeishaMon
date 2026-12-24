@@ -137,3 +137,12 @@ test "PublishRaw and Mqtt_raw_base are known keys, off and empty by default" {
     try testing.expect(set.config.publish_raw);
     try testing.expectEqualStrings("x/y", set.config.mqtt_raw_base.slice());
 }
+
+test "HeartbeatFile is a known key, empty by default" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(usize, 0), config.parse("").config.heartbeat_file.len);
+    const set = config.parse("HeartbeatFile = \"/tmp/goheishamon.packet\"\n");
+    try testing.expect(!set.failed());
+    try testing.expectEqual(@as(usize, 0), set.undecoded_len);
+    try testing.expectEqualStrings("/tmp/goheishamon.packet", set.config.heartbeat_file.slice());
+}

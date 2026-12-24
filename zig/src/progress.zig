@@ -374,6 +374,7 @@ pub const setting_specs = [_]SettingSpec{
     .{ .key = "ExtraDataBlock", .field = "extra_data_block", .safe = true },
     .{ .key = "PublishRaw", .field = "publish_raw", .safe = true },
     .{ .key = "Mqtt_raw_base", .field = "mqtt_raw_base", .safe = true },
+    .{ .key = "HeartbeatFile", .field = "heartbeat_file", .safe = true },
     .{ .key = "Aquarea2mqttCompatible", .field = "aquarea2mqtt_compatible", .safe = true },
     .{ .key = "Aquarea2mqttPumpID", .field = "aquarea2mqtt_pump_id", .safe = true },
 };

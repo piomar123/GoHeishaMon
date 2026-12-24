@@ -395,6 +395,16 @@ Each entry has:
 | Rationale | Several bytes of the frame are still undocumented. Recording whole frames beside the decoded values is how they get identified, and it needs no second device on the serial line. Off by default, because on a busy pump nearly every reply differs. |
 | Test | `raw.test.raw topic base`, `telemetry.test.a raw packet is 406 lowercase hex characters equal to the frame`, `telemetry.test.raw: identical packets are silent, a reset repeats, a refusal is retried`, `telemetry.test.raw: nothing is published unless PublishRaw is set`, `config_test.test.PublishRaw and Mqtt_raw_base are known keys, off and empty by default`, `loop_test.test.raw: accepted replies are published whole, a dropped 0x21 frame is not` |
 
+### CE-039: `HeartbeatFile` is touched on every valid packet
+
+| Field | Value |
+| --- | --- |
+| Category | Reliability |
+| Go behavior | No such option. |
+| Zig behavior | With `HeartbeatFile = "<path>"` (default empty: none) the file's modification time is set to now whenever a valid packet arrives from the heat pump, and the file is created if it does not exist; its content is never touched. A path that cannot be written is logged once, and again only after it has worked in between; polling goes on either way. |
+| Rationale | A shell script on the device can tell a pump that answers from one that does not by the age of a file, with no MQTT client, and independently of the broker. The path belongs on a RAM filesystem: a write per second would wear out flash. |
+| Test | `heartbeat.test.touch creates the file, and refreshes the time of one that exists`, `heartbeat.test.touch says no when the file cannot be written`, `daemon_test.test.a valid packet touches the heartbeat file, an idle step does not`, `daemon_test.test.no HeartbeatFile, no touch`, `daemon_test.test.a heartbeat file that cannot be written is logged once and polling goes on`, `config_test.test.HeartbeatFile is a known key, empty by default` |
+
 ## Valid input parity
 
 No deviations are permitted on valid inputs, other than the decoding corrections of

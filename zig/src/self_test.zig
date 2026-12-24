@@ -29,4 +29,5 @@ comptime {
     _ = @import("loop.zig");
     _ = @import("entropy.zig");
     _ = @import("progress.zig");
+    _ = @import("heartbeat.zig");
 }

@@ -182,6 +182,7 @@ fn run(path: []const u8) RunError!void {
         },
         .wait = .{ .ptr = undefined, .until = waitFor },
         .sink = .{ .ptr = undefined, .write = writeLog },
+        .toucher = .{ .ptr = undefined, .touch = touchFile },
     }, &state.d);
 
     // The readiness signal only begins after every startup check has passed. Config,
@@ -308,6 +309,10 @@ fn readFileHook(_: *anyopaque, path: []const u8, buf: []u8) daemon.FileError!usi
         FileError.TooLarge => return daemon.FileError.TooLarge,
     };
     return n;
+}
+
+fn touchFile(_: *anyopaque, path: []const u8) bool {
+    return protocol.heartbeat.touch(path);
 }
 
 fn readResolv() usize {

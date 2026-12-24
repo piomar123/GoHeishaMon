@@ -72,6 +72,13 @@ pub const Sink = struct {
     write: *const fn (ptr: *anyopaque, level: loop.Level, line: []const u8) void,
 };
 
+/// Sets a file's modification time to now, creating it if needed; false when it
+/// cannot. Injected like the rest, so a test needs no filesystem.
+pub const Toucher = struct {
+    ptr: *anyopaque,
+    touch: *const fn (ptr: *anyopaque, path: []const u8) bool,
+};
+
 /// Sleep until an absolute millisecond reading. The implementation may return
 /// early (a signal, a ready descriptor); it may not return late, because the
 /// serial stall timer is measured against the same clock.
@@ -124,6 +131,7 @@ pub const Options = struct {
     },
     wait: Wait = .{ .ptr = undefined, .until = noWait },
     sink: Sink = .{ .ptr = undefined, .write = noSink },
+    toucher: Toucher = .{ .ptr = undefined, .touch = noTouch },
     /// Read once, at start, for the resolver's servers.
     resolv_path: []const u8 = "/etc/resolv.conf",
 };
@@ -148,6 +156,11 @@ pub const Daemon = struct {
     /// started: advertising the block is not proof it will ever answer, and a
     /// sensor announced in error stays in Home Assistant's registry.
     disc_extra_offered: bool = false,
+
+    /// Valid packets already reported to the heartbeat file, and whether the last touch
+    /// failed, so a path that cannot be written is said once.
+    heartbeat_packets: u64 = 0,
+    heartbeat_failed: bool = false,
 
     stopping: bool = false,
     started: bool = false,
@@ -230,6 +243,7 @@ pub const Daemon = struct {
         // The loop's own sample is the time for everything else in this iteration,
         // so the serial deadline and the broker deadline agree on what now is.
         const now = self.lp.step();
+        self.serviceHeartbeat();
         // Keeps an open gate reseeded and retries a closed one on its backoff: the
         // only thing that can turn TLS from refused to possible.
         if (self.opts.gate.service(self.opts.entropy_files, now)) {
@@ -444,6 +458,19 @@ pub const Daemon = struct {
         @memcpy(self.broker_state[0..n], how[0..n]);
         self.broker_state_len = n;
         self.logf(.warn, "broker not connected: {s}", .{self.broker_state[0..n]});
+    }
+
+    /// Touches `HeartbeatFile` when the step brought a valid packet.
+    fn serviceHeartbeat(self: *Daemon) void {
+        if (self.cfg.heartbeat_file.len == 0) return;
+        const s = self.lp.stats;
+        const packets = s.data_frames + s.extra_frames + s.optional_frames;
+        if (packets == self.heartbeat_packets) return;
+        self.heartbeat_packets = packets;
+        const path = self.cfg.heartbeat_file.slice();
+        const ok = self.opts.toucher.touch(self.opts.toucher.ptr, path);
+        if (!ok and !self.heartbeat_failed) self.logf(.err, "cannot write the heartbeat file {s}", .{path});
+        self.heartbeat_failed = !ok;
     }
 
     fn startDiscovery(self: *Daemon) void {
@@ -813,6 +840,9 @@ fn noDeadline(_: *anyopaque, now_ms: i64) i64 {
 }
 fn noDescribe(_: *anyopaque, buf: []u8) []const u8 {
     return if (buf.len >= 4) "none"[0..4] else buf[0..0];
+}
+fn noTouch(_: *anyopaque, _: []const u8) bool {
+    return true;
 }
 fn noWait(_: *anyopaque, _: i64) void {}
 fn noSink(_: *anyopaque, _: loop.Level, _: []const u8) void {}
