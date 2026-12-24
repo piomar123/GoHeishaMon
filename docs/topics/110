@@ -1,0 +1,6 @@
+TopicNumber = 110
+TopicName = "Optional_PCB"
+TopicBit = 20
+TopicFunction = "getBit7and8"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

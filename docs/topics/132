@@ -1,0 +1,6 @@
+TopicNumber = 132
+TopicName = "Bivalent_Advanced_Heat"
+TopicBit = 26
+TopicFunction = "getBit3and4"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

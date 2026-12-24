@@ -1,0 +1,6 @@
+TopicNumber = 125
+TopicName = "TwoWay_Valve_State"
+TopicBit = 116
+TopicFunction = "getBit5and6"
+TopicUnit = "Valve2"
+TopicA2M = ""

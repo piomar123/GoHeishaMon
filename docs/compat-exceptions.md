@@ -351,7 +351,7 @@ Each entry has:
 | --- | --- |
 | Category | Correctness |
 | Go behavior | `PublishTopicsToAutoDiscover` publishes each document to `<Mqtt_topic_base>/<type>/TEST-<name>/config` (for example `panasonic_heat_pump/main/sensor/TEST-Main_Inlet_Temp/config`) with `"name":"TEST-<name>"`, and the switches' `unique_id` is `Aquarea-<login>-TEST-<name>`. The topic is not under Home Assistant's default discovery prefix, so Home Assistant never sees the documents unless it was reconfigured to listen on the pump's topic base. The layout dates from a 2020 test and was never changed. |
-| Zig behavior | Every document is published to `homeassistant/<type>/<node_id>/<object_id>/config`. `node_id` is `Mqtt_topic_base` with every character outside `[A-Za-z0-9_-]` replaced by `_` (`panasonic_heat_pump/main` → `panasonic_heat_pump_main`), so pumps with different bases do not collide; `object_id` is the topic name, sanitized the same way (all current names, `SetPowerfulMode-30min` included, are already valid). The `name` field is the plain topic name and no `unique_id` contains `TEST-` (`Aquarea-<login>-SetForceDHW`); sensor `unique_id`s (`Aquarea-<login>-<index>`, `Aquarea-<login>-extra-<i>`), `state_topic`, `command_topic`, payloads, pacing (CE-028), QoS and retain are unchanged. Applies to the 95 sensors, the 8 switches and the 6 extra block sensors (CE-033). There is no option to restore Go's layout. A document whose topic is longer than the MQTT session's 160-byte limit (a `Mqtt_topic_base` of roughly 100 characters or more) is logged and skipped; the run does not stall on it. |
+| Zig behavior | Every document is published to `homeassistant/<type>/<node_id>/<object_id>/config`. `node_id` is `Mqtt_topic_base` with every character outside `[A-Za-z0-9_-]` replaced by `_` (`panasonic_heat_pump/main` → `panasonic_heat_pump_main`), so pumps with different bases do not collide; `object_id` is the topic name, sanitized the same way (all current names, `SetPowerfulMode-30min` included, are already valid). The `name` field is the plain topic name and no `unique_id` contains `TEST-` (`Aquarea-<login>-SetForceDHW`); sensor `unique_id`s (`Aquarea-<login>-<index>`, `Aquarea-<login>-extra-<i>`), `state_topic`, `command_topic`, payloads, pacing (CE-028), QoS and retain are unchanged. Applies to the topic sensors, the 8 switches and the 6 extra block sensors (CE-033). There is no option to restore Go's layout. A document whose topic is longer than the MQTT session's 160-byte limit (a `Mqtt_topic_base` of roughly 100 characters or more) is logged and skipped; the run does not stall on it. |
 | Rationale | A discovery document nobody listens to makes `HAAutoDiscover` do nothing for a default Home Assistant installation. Home Assistant's discovery prefix is `homeassistant/`, and its `<node_id>/<object_id>` levels accept only `[A-Za-z0-9_-]`. The topic base keeps entities of several pumps apart; the `TEST-` prefix is a leftover that would show up in every entity name. Compatibility with the Go collector's layout was judged not worth keeping, because it never worked with a default installation. The cost: entities registered under the old unique ids appear as new ones. |
 | Test | `discovery.test.every entity name is already a valid object id`, `discovery.test.node id and object id are sanitized, the rest of the topic is not`, `discovery.test.a maximum-length topic base fits the buffers, one byte short does not`, `discovery.test.extra sensors are discovered beside the others, publishing under /extra`, `discovery_test` topic and payload tests and the differential tests against `testdata/ha_discovery.json` (Go's fixture, adapted for exactly this divergence), `daemon_test.test.the extra block sensors are announced with the right topics`, `daemon_test.test.a topic base too long for the session skips discovery documents instead of stalling`, integration scenarios `plain` and `extra` |
 
@@ -365,13 +365,23 @@ Each entry has:
 | Rationale | The swapped curve points and the missing model code are wrong for every user, and `255` is a value no dashboard written for HeishaMon expects. The Go fixtures still pin Go's behavior, so the Zig decoder and topic tests use their own under `testdata/heishamon/`. The cost: an automation that compares with `255`, or with a whole-degree inlet or outlet temperature as text, has to change. |
 | Test | `decoder_test.test.all single-byte decoders from fixture`, `decoder_test.test.an empty bit field is -1, not 255`, `decoder_test.test.the quarter-degree field adds .25, .50 or .75 and nothing otherwise`, `topic_test.test.every value of the captured packet matches the Go build`, `topic_test.test.values that used to differ from HeishaMon` |
 
+### CE-036: TOP95 to TOP143 are decoded
+
+| Field | Value |
+| --- | --- |
+| Category | Correctness |
+| Go behavior | The topic table ends at TOP94. |
+| Zig behavior | The rest of HeishaMon's main topics are decoded and published like the first 95, with HeishaMon's names, bytes and formats: pump and valve states per zone, mixing valve output, water pressure, solar, bivalent and external control settings and others (`docs/topics/95` to `143`). With `HAAutoDiscover` each gets a sensor as well, with `unique_id` `Aquarea-<login>-<index>`. A full publish is 144 messages; the outbox holds 48, so after a (re)connect it takes a few heat pump replies. |
+| Rationale | The bytes are in every reply already, and HeishaMon dashboards use them. |
+| Test | `topic_test.test.the topics after TOP94 are HeishaMon's TOP95 to TOP143`, `topic_test.test.topic table metadata from fixture`, `topic_test.test.every value of the captured packet matches the Go build`, `discovery_test.test.all sensor payloads are valid JSON` |
+
 ## Valid input parity
 
 No deviations are permitted on valid inputs, other than the decoding corrections of
 CE-035. The differential tests load all fixture vectors and verify byte-exact,
 string-exact parity:
-- 3,584 decoder assertions (14 functions × 256 inputs)
+- 4,864 decoder assertions (19 functions × 256 inputs)
 - 36 command encoding vectors
-- 95 topic table entries (metadata + full packet decode)
+- 144 topic table entries (metadata + full packet decode)
 - 12 checksum vectors + 6 roundtrip cases
 - 6 serial frame + 8 header check cases

@@ -1,0 +1,6 @@
+TopicNumber = 129
+TopicName = "Bivalent_Control"
+TopicBit = 26
+TopicFunction = "getBit7and8"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

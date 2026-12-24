@@ -9,8 +9,8 @@ protocol, verified against Go oracle fixtures.
 | --- | --- | --- |
 | `checksum` | `calcChecksum(data) -> u8`, `isValidReceiveChecksum(data) -> bool` | `src/checksum.zig` |
 | `frame` | 203-byte telemetry validation, header check, 20-byte optional frame recognition | `src/frame.zig` |
-| `decoders` | 14 single-byte decoders + multi-byte (`getPumpFlow`, `getErrorInfo`, `getModel`, quarter degrees) | `src/decoders.zig` |
-| `topics` | Data-driven decode table for all 95 topic slots, HeishaMon value strings (CE-035) | `src/topics.zig` |
+| `decoders` | 19 single-byte decoders + multi-byte (`getPumpFlow`, `getErrorInfo`, `getModel`, quarter degrees) | `src/decoders.zig` |
+| `topics` | Data-driven decode table for all 144 topic slots, HeishaMon value strings (CE-035) | `src/topics.zig` |
 | `commands` | Byte-exact encoding for all `Set*` commands + raw hex path | `src/commands.zig` |
 | `policy` | Readonly enforcement, input validation before enqueue | `src/policy.zig` |
 | `queue` | FIFO, bounded 256, expiry 120s, injectable clock | `src/queue.zig` |
@@ -49,10 +49,10 @@ Expected: `All 22 tests passed.`
 | --- | --- | --- | --- |
 | Checksum vectors | `checksum_vectors.json` | 12 | 12 |
 | Checksum roundtrip | `checksum_roundtrip.json` | 6 | 12 |
-| Single-byte decoders | `heishamon/decoders.json` | 14×256 | 3,584 |
+| Single-byte decoders | `heishamon/decoders.json` | 19×256 | 4,864 |
 | Multi-byte decoders | `multi_byte_decoders.json` | 9 | 9 |
-| Topic table metadata | `heishamon/topic_table.json` | 95 | 855 |
-| Full packet decode | `heishamon/packet.json` | 95 | 95 |
+| Topic table metadata | `heishamon/topic_table.json` | 144 | 1,296 |
+| Full packet decode | `heishamon/packet.json` | 144 | 144 |
 | Command encoding | `commands.json` | 36 | 36 |
 | Raw value encoding | `raw_values.json` | 3 | 3 |
 | Serial frames | `serial_frames.json` | 6 | 18 |

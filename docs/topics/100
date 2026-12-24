@@ -1,0 +1,6 @@
+TopicNumber = 100
+TopicName = "DHW_Installed"
+TopicBit = 24
+TopicFunction = "getBit7and8"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

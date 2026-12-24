@@ -475,6 +475,251 @@
       "index": 94,
       "name": "Zones_State",
       "value": "2"
+    },
+    {
+      "index": 95,
+      "name": "Max_Pump_Duty",
+      "value": "119"
+    },
+    {
+      "index": 96,
+      "name": "Heater_Delay_Time",
+      "value": "20"
+    },
+    {
+      "index": 97,
+      "name": "Heater_Start_Delta",
+      "value": "-5"
+    },
+    {
+      "index": 98,
+      "name": "Heater_Stop_Delta",
+      "value": "-2"
+    },
+    {
+      "index": 99,
+      "name": "Buffer_Installed",
+      "value": "0"
+    },
+    {
+      "index": 100,
+      "name": "DHW_Installed",
+      "value": "1"
+    },
+    {
+      "index": 101,
+      "name": "Solar_Mode",
+      "value": "0"
+    },
+    {
+      "index": 102,
+      "name": "Solar_On_Delta",
+      "value": "10"
+    },
+    {
+      "index": 103,
+      "name": "Solar_Off_Delta",
+      "value": "5"
+    },
+    {
+      "index": 104,
+      "name": "Solar_Frost_Protection",
+      "value": "5"
+    },
+    {
+      "index": 105,
+      "name": "Solar_High_Limit",
+      "value": "80"
+    },
+    {
+      "index": 106,
+      "name": "Pump_Flowrate_Mode",
+      "value": "0"
+    },
+    {
+      "index": 107,
+      "name": "Liquid_Type",
+      "value": "0"
+    },
+    {
+      "index": 108,
+      "name": "Alt_External_Sensor",
+      "value": "0"
+    },
+    {
+      "index": 109,
+      "name": "Anti_Freeze_Mode",
+      "value": "1"
+    },
+    {
+      "index": 110,
+      "name": "Optional_PCB",
+      "value": "1"
+    },
+    {
+      "index": 111,
+      "name": "Z1_Sensor_Settings",
+      "value": "1"
+    },
+    {
+      "index": 112,
+      "name": "Z2_Sensor_Settings",
+      "value": "2"
+    },
+    {
+      "index": 113,
+      "name": "Buffer_Tank_Delta",
+      "value": "5"
+    },
+    {
+      "index": 114,
+      "name": "External_Pad_Heater",
+      "value": "0"
+    },
+    {
+      "index": 115,
+      "name": "Water_Pressure",
+      "value": "-0.02"
+    },
+    {
+      "index": 116,
+      "name": "Second_Inlet_Temp",
+      "value": "-128"
+    },
+    {
+      "index": 117,
+      "name": "Economizer_Outlet_Temp",
+      "value": "-128"
+    },
+    {
+      "index": 118,
+      "name": "Second_Room_Thermostat_Temp",
+      "value": "-128"
+    },
+    {
+      "index": 119,
+      "name": "External_Control",
+      "value": "0"
+    },
+    {
+      "index": 120,
+      "name": "External_Heat_Cool_Control",
+      "value": "0"
+    },
+    {
+      "index": 121,
+      "name": "External_Error_Signal",
+      "value": "0"
+    },
+    {
+      "index": 122,
+      "name": "External_Compressor_Control",
+      "value": "0"
+    },
+    {
+      "index": 123,
+      "name": "Z2_Pump_State",
+      "value": "1"
+    },
+    {
+      "index": 124,
+      "name": "Z1_Pump_State",
+      "value": "1"
+    },
+    {
+      "index": 125,
+      "name": "TwoWay_Valve_State",
+      "value": "1"
+    },
+    {
+      "index": 126,
+      "name": "ThreeWay_Valve_State2",
+      "value": "0"
+    },
+    {
+      "index": 127,
+      "name": "Z1_Valve_PID",
+      "value": "30.0"
+    },
+    {
+      "index": 128,
+      "name": "Z2_Valve_PID",
+      "value": "0.0"
+    },
+    {
+      "index": 129,
+      "name": "Bivalent_Control",
+      "value": "0"
+    },
+    {
+      "index": 130,
+      "name": "Bivalent_Mode",
+      "value": "0"
+    },
+    {
+      "index": 131,
+      "name": "Bivalent_Start_Temp",
+      "value": "-5"
+    },
+    {
+      "index": 132,
+      "name": "Bivalent_Advanced_Heat",
+      "value": "0"
+    },
+    {
+      "index": 133,
+      "name": "Bivalent_Advanced_DHW",
+      "value": "0"
+    },
+    {
+      "index": 134,
+      "name": "Bivalent_Advanced_Start_Temp",
+      "value": "-8"
+    },
+    {
+      "index": 135,
+      "name": "Bivalent_Advanced_Stop_Temp",
+      "value": "-2"
+    },
+    {
+      "index": 136,
+      "name": "Bivalent_Advanced_Start_Delay",
+      "value": "30"
+    },
+    {
+      "index": 137,
+      "name": "Bivalent_Advanced_Stop_Delay",
+      "value": "30"
+    },
+    {
+      "index": 138,
+      "name": "Bivalent_Advanced_DHW_Delay",
+      "value": "30"
+    },
+    {
+      "index": 139,
+      "name": "Heating_Control",
+      "value": "-1"
+    },
+    {
+      "index": 140,
+      "name": "Smart_DHW",
+      "value": "1"
+    },
+    {
+      "index": 141,
+      "name": "Quiet_Mode_Priority",
+      "value": "-1"
+    },
+    {
+      "index": 142,
+      "name": "Expansion_Valve",
+      "value": "74"
+    },
+    {
+      "index": 143,
+      "name": "DHW_Sensor_Selection",
+      "value": "1"
     }
   ]
 }

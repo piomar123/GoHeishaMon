@@ -1,0 +1,6 @@
+TopicNumber = 138
+TopicName = "Bivalent_Advanced_DHW_Delay"
+TopicBit = 70
+TopicFunction = "getIntMinus1"
+TopicUnit = "Minutes"
+TopicA2M = ""

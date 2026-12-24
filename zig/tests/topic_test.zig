@@ -86,6 +86,31 @@ test "every value of the captured packet matches the Go build" {
     }
 }
 
+test "the topics after TOP94 are HeishaMon's TOP95 to TOP143" {
+    try std.testing.expectEqual(@as(usize, 144), topics.NUMBER_OF_TOPICS);
+    var packet = try Packet.load();
+    defer packet.deinit();
+    const Want = struct { index: usize, name: []const u8, value: []const u8 };
+    const wants = [_]Want{
+        .{ .index = 95, .name = "Max_Pump_Duty", .value = "119" },
+        .{ .index = 107, .name = "Liquid_Type", .value = "0" },
+        .{ .index = 111, .name = "Z1_Sensor_Settings", .value = "1" },
+        .{ .index = 112, .name = "Z2_Sensor_Settings", .value = "2" },
+        .{ .index = 115, .name = "Water_Pressure", .value = "-0.02" },
+        .{ .index = 123, .name = "Z2_Pump_State", .value = "1" },
+        .{ .index = 124, .name = "Z1_Pump_State", .value = "1" },
+        .{ .index = 125, .name = "TwoWay_Valve_State", .value = "1" },
+        .{ .index = 127, .name = "Z1_Valve_PID", .value = "30.0" },
+        .{ .index = 128, .name = "Z2_Valve_PID", .value = "0.0" },
+        .{ .index = 143, .name = "DHW_Sensor_Selection", .value = "1" },
+    };
+    for (wants) |w| {
+        var buf: [32]u8 = undefined;
+        try std.testing.expectEqualStrings(w.name, topics.AllTopics[w.index].topic_name);
+        try std.testing.expectEqualStrings(w.value, topics.decodeTopic(&topics.AllTopics[w.index], &packet.data, &buf));
+    }
+}
+
 test "values that used to differ from HeishaMon" {
     var packet = try Packet.load();
     defer packet.deinit();

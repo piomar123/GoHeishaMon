@@ -1,0 +1,6 @@
+TopicNumber = 105
+TopicName = "Solar_High_Limit"
+TopicBit = 64
+TopicFunction = "getIntMinus128"
+TopicUnit = "Celsius"
+TopicA2M = ""

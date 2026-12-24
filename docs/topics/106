@@ -1,0 +1,6 @@
+TopicNumber = 106
+TopicName = "Pump_Flowrate_Mode"
+TopicBit = 29
+TopicFunction = "getBit3and4"
+TopicUnit = "PumpFlowRateMode"
+TopicA2M = ""

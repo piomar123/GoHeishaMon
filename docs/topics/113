@@ -1,0 +1,6 @@
+TopicNumber = 113
+TopicName = "Buffer_Tank_Delta"
+TopicBit = 59
+TopicFunction = "getIntMinus128"
+TopicUnit = "Kelvin"
+TopicA2M = ""

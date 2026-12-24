@@ -1,0 +1,6 @@
+TopicNumber = 94
+TopicName = "Zones_State"
+TopicBit = 6
+TopicFunction = "getBit1and2"
+TopicUnit = "ZonesState"
+TopicA2M = ""

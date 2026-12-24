@@ -16,7 +16,7 @@
 /// The extra data block (`0x21`, HeishaMon's XTOP0..XTOP5) has six slots of its
 /// own next to those, published under `<root>/extra/<Name>` (CE-033).
 ///
-/// The cache is bounded and never allocates: 95 slots, each holding the last
+/// The cache is bounded and never allocates: one slot per topic, each holding the last
 /// published string. Unknown or overlong decoder output is not possible (the
 /// decoders in `decoders.zig` produce at most 29 bytes), and the tests assert it.
 
@@ -424,7 +424,7 @@ test "compatibility values are upper-cased and trimmed" {
     data[113] = 1;
     data[114] = 1;
     _ = cache.decode(&data, .{ .a2m = true, .a2m_pump_id = "x" }, rec.sink());
-    // Slot 44 is TOP44: the first frame changes all 95 topics, so its two
+    // Slot 44 is TOP44: the first frame changes every topic, so its two
     // messages are at 2*44 (native) and 2*44+1 (compatibility).
     try testing.expectEqualStrings("panasonic_heat_pump/Error", rec.topic(88));
     try testing.expectEqualStrings("No error", rec.value(88));

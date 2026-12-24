@@ -1,0 +1,6 @@
+TopicNumber = 130
+TopicName = "Bivalent_Mode"
+TopicBit = 26
+TopicFunction = "getBit5and6"
+TopicUnit = "Bivalent"
+TopicA2M = ""

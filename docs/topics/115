@@ -1,0 +1,6 @@
+TopicNumber = 115
+TopicName = "Water_Pressure"
+TopicBit = 125
+TopicFunction = "getIntMinus1Div50"
+TopicUnit = "Bar"
+TopicA2M = ""

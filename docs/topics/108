@@ -1,0 +1,6 @@
+TopicNumber = 108
+TopicName = "Alt_External_Sensor"
+TopicBit = 20
+TopicFunction = "getBit3and4"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

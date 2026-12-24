@@ -1,0 +1,6 @@
+TopicNumber = 102
+TopicName = "Solar_On_Delta"
+TopicBit = 61
+TopicFunction = "getIntMinus128"
+TopicUnit = "Kelvin"
+TopicA2M = ""

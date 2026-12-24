@@ -1,4 +1,4 @@
-/// Data-driven topic table for all 95 telemetry slots.
+/// Data-driven topic table for all 144 telemetry slots.
 ///
 /// Each topic maps a byte position in the 203-byte frame to a decoder function
 /// and metadata (name, unit, HA type, A2M compatibility name, etc.).
@@ -28,7 +28,7 @@ pub const TopicData = struct {
     topic_value_template: []const u8,
 };
 
-pub const NUMBER_OF_TOPICS: usize = 95;
+pub const NUMBER_OF_TOPICS: usize = 144;
 
 pub const AllTopics: [NUMBER_OF_TOPICS]TopicData = .{
     // TOP0
@@ -221,6 +221,104 @@ pub const AllTopics: [NUMBER_OF_TOPICS]TopicData = .{
     .{ .index = 93, .topic_name = "Pump_Duty", .topic_bit = 172, .topic_function = "getIntMinus1", .topic_unit = "Duty", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Duty", .topic_value_template = "" },
     // TOP94
     .{ .index = 94, .topic_name = "Zones_State", .topic_bit = 6, .topic_function = "getBit1and2", .topic_unit = "ZonesState", .topic_a2m = "", .topic_type = "", .topic_display_unit = "ZonesState", .topic_value_template = "" },
+    // TOP95
+    .{ .index = 95, .topic_name = "Max_Pump_Duty", .topic_bit = 45, .topic_function = "getIntMinus1", .topic_unit = "Duty", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Duty", .topic_value_template = "" },
+    // TOP96
+    .{ .index = 96, .topic_name = "Heater_Delay_Time", .topic_bit = 104, .topic_function = "getIntMinus1", .topic_unit = "Minutes", .topic_a2m = "", .topic_type = "", .topic_display_unit = "min", .topic_value_template = "" },
+    // TOP97
+    .{ .index = 97, .topic_name = "Heater_Start_Delta", .topic_bit = 105, .topic_function = "getIntMinus128", .topic_unit = "Kelvin", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°K", .topic_value_template = "" },
+    // TOP98
+    .{ .index = 98, .topic_name = "Heater_Stop_Delta", .topic_bit = 106, .topic_function = "getIntMinus128", .topic_unit = "Kelvin", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°K", .topic_value_template = "" },
+    // TOP99
+    .{ .index = 99, .topic_name = "Buffer_Installed", .topic_bit = 24, .topic_function = "getBit5and6", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP100
+    .{ .index = 100, .topic_name = "DHW_Installed", .topic_bit = 24, .topic_function = "getBit7and8", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP101
+    .{ .index = 101, .topic_name = "Solar_Mode", .topic_bit = 24, .topic_function = "getBit3and4", .topic_unit = "SolarModeDesc", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP102
+    .{ .index = 102, .topic_name = "Solar_On_Delta", .topic_bit = 61, .topic_function = "getIntMinus128", .topic_unit = "Kelvin", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°K", .topic_value_template = "" },
+    // TOP103
+    .{ .index = 103, .topic_name = "Solar_Off_Delta", .topic_bit = 62, .topic_function = "getIntMinus128", .topic_unit = "Kelvin", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°K", .topic_value_template = "" },
+    // TOP104
+    .{ .index = 104, .topic_name = "Solar_Frost_Protection", .topic_bit = 63, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP105
+    .{ .index = 105, .topic_name = "Solar_High_Limit", .topic_bit = 64, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP106
+    .{ .index = 106, .topic_name = "Pump_Flowrate_Mode", .topic_bit = 29, .topic_function = "getBit3and4", .topic_unit = "PumpFlowRateMode", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP107
+    .{ .index = 107, .topic_name = "Liquid_Type", .topic_bit = 20, .topic_function = "getBit1", .topic_unit = "LiquidType", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP108
+    .{ .index = 108, .topic_name = "Alt_External_Sensor", .topic_bit = 20, .topic_function = "getBit3and4", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP109
+    .{ .index = 109, .topic_name = "Anti_Freeze_Mode", .topic_bit = 20, .topic_function = "getBit5and6", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP110
+    .{ .index = 110, .topic_name = "Optional_PCB", .topic_bit = 20, .topic_function = "getBit7and8", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP111
+    .{ .index = 111, .topic_name = "Z1_Sensor_Settings", .topic_bit = 22, .topic_function = "getSecondByte", .topic_unit = "ZonesSensorType", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP112
+    .{ .index = 112, .topic_name = "Z2_Sensor_Settings", .topic_bit = 22, .topic_function = "getFirstByte", .topic_unit = "ZonesSensorType", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP113
+    .{ .index = 113, .topic_name = "Buffer_Tank_Delta", .topic_bit = 59, .topic_function = "getIntMinus128", .topic_unit = "Kelvin", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°K", .topic_value_template = "" },
+    // TOP114
+    .{ .index = 114, .topic_name = "External_Pad_Heater", .topic_bit = 25, .topic_function = "getBit3and4", .topic_unit = "ExtPadHeaterType", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP115
+    .{ .index = 115, .topic_name = "Water_Pressure", .topic_bit = 125, .topic_function = "getIntMinus1Div50", .topic_unit = "Bar", .topic_a2m = "", .topic_type = "", .topic_display_unit = "bar", .topic_value_template = "" },
+    // TOP116
+    .{ .index = 116, .topic_name = "Second_Inlet_Temp", .topic_bit = 126, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP117
+    .{ .index = 117, .topic_name = "Economizer_Outlet_Temp", .topic_bit = 127, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP118
+    .{ .index = 118, .topic_name = "Second_Room_Thermostat_Temp", .topic_bit = 128, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP119
+    .{ .index = 119, .topic_name = "External_Control", .topic_bit = 23, .topic_function = "getBit7and8", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP120
+    .{ .index = 120, .topic_name = "External_Heat_Cool_Control", .topic_bit = 23, .topic_function = "getBit5and6", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP121
+    .{ .index = 121, .topic_name = "External_Error_Signal", .topic_bit = 23, .topic_function = "getBit3and4", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP122
+    .{ .index = 122, .topic_name = "External_Compressor_Control", .topic_bit = 23, .topic_function = "getBit1and2", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP123
+    .{ .index = 123, .topic_name = "Z2_Pump_State", .topic_bit = 116, .topic_function = "getBit1and2", .topic_unit = "OffOn", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP124
+    .{ .index = 124, .topic_name = "Z1_Pump_State", .topic_bit = 116, .topic_function = "getBit3and4", .topic_unit = "OffOn", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP125
+    .{ .index = 125, .topic_name = "TwoWay_Valve_State", .topic_bit = 116, .topic_function = "getBit5and6", .topic_unit = "Valve2", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP126
+    .{ .index = 126, .topic_name = "ThreeWay_Valve_State2", .topic_bit = 116, .topic_function = "getBit7and8", .topic_unit = "Valve", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP127
+    .{ .index = 127, .topic_name = "Z1_Valve_PID", .topic_bit = 177, .topic_function = "getValvePID", .topic_unit = "Percent", .topic_a2m = "", .topic_type = "", .topic_display_unit = "%", .topic_value_template = "" },
+    // TOP128
+    .{ .index = 128, .topic_name = "Z2_Valve_PID", .topic_bit = 178, .topic_function = "getValvePID", .topic_unit = "Percent", .topic_a2m = "", .topic_type = "", .topic_display_unit = "%", .topic_value_template = "" },
+    // TOP129
+    .{ .index = 129, .topic_name = "Bivalent_Control", .topic_bit = 26, .topic_function = "getBit7and8", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP130
+    .{ .index = 130, .topic_name = "Bivalent_Mode", .topic_bit = 26, .topic_function = "getBit5and6", .topic_unit = "Bivalent", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP131
+    .{ .index = 131, .topic_name = "Bivalent_Start_Temp", .topic_bit = 65, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP132
+    .{ .index = 132, .topic_name = "Bivalent_Advanced_Heat", .topic_bit = 26, .topic_function = "getBit3and4", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP133
+    .{ .index = 133, .topic_name = "Bivalent_Advanced_DHW", .topic_bit = 26, .topic_function = "getBit1and2", .topic_unit = "DisabledEnabled", .topic_a2m = "", .topic_type = "binary_sensor", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP134
+    .{ .index = 134, .topic_name = "Bivalent_Advanced_Start_Temp", .topic_bit = 66, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP135
+    .{ .index = 135, .topic_name = "Bivalent_Advanced_Stop_Temp", .topic_bit = 68, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    // TOP136
+    .{ .index = 136, .topic_name = "Bivalent_Advanced_Start_Delay", .topic_bit = 67, .topic_function = "getIntMinus1", .topic_unit = "Minutes", .topic_a2m = "", .topic_type = "", .topic_display_unit = "min", .topic_value_template = "" },
+    // TOP137
+    .{ .index = 137, .topic_name = "Bivalent_Advanced_Stop_Delay", .topic_bit = 69, .topic_function = "getIntMinus1", .topic_unit = "Minutes", .topic_a2m = "", .topic_type = "", .topic_display_unit = "min", .topic_value_template = "" },
+    // TOP138
+    .{ .index = 138, .topic_name = "Bivalent_Advanced_DHW_Delay", .topic_bit = 70, .topic_function = "getIntMinus1", .topic_unit = "Minutes", .topic_a2m = "", .topic_type = "", .topic_display_unit = "min", .topic_value_template = "" },
+    // TOP139
+    .{ .index = 139, .topic_name = "Heating_Control", .topic_bit = 30, .topic_function = "getBit5and6", .topic_unit = "HeatingControl", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP140
+    .{ .index = 140, .topic_name = "Smart_DHW", .topic_bit = 24, .topic_function = "getBit1and2", .topic_unit = "SmartDHW", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP141
+    .{ .index = 141, .topic_name = "Quiet_Mode_Priority", .topic_bit = 11, .topic_function = "getBit3and4", .topic_unit = "QuietModePriority", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
+    // TOP142
+    .{ .index = 142, .topic_name = "Expansion_Valve", .topic_bit = 175, .topic_function = "getIntMinus1", .topic_unit = "Steps", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Steps", .topic_value_template = "" },
+    // TOP143
+    .{ .index = 143, .topic_name = "DHW_Sensor_Selection", .topic_bit = 11, .topic_function = "getBit7and8", .topic_unit = "DHWSensorType", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
 };
 
 /// Decode a single topic from the 203-byte data frame.

@@ -1,0 +1,6 @@
+TopicNumber = 118
+TopicName = "Second_Room_Thermostat_Temp"
+TopicBit = 128
+TopicFunction = "getIntMinus128"
+TopicUnit = "Celsius"
+TopicA2M = ""

@@ -1,0 +1,6 @@
+TopicNumber = 124
+TopicName = "Z1_Pump_State"
+TopicBit = 116
+TopicFunction = "getBit3and4"
+TopicUnit = "OffOn"
+TopicA2M = ""

@@ -1,0 +1,6 @@
+TopicNumber = 142
+TopicName = "Expansion_Valve"
+TopicBit = 175
+TopicFunction = "getIntMinus1"
+TopicUnit = "Steps"
+TopicA2M = ""

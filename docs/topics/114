@@ -1,0 +1,6 @@
+TopicNumber = 114
+TopicName = "External_Pad_Heater"
+TopicBit = 25
+TopicFunction = "getBit3and4"
+TopicUnit = "ExtPadHeaterType"
+TopicA2M = ""

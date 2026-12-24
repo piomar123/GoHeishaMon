@@ -1,0 +1,6 @@
+TopicNumber = 120
+TopicName = "External_Heat_Cool_Control"
+TopicBit = 23
+TopicFunction = "getBit5and6"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

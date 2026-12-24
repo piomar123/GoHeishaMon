@@ -1,0 +1,6 @@
+TopicNumber = 128
+TopicName = "Z2_Valve_PID"
+TopicBit = 178
+TopicFunction = "getValvePID"
+TopicUnit = "Percent"
+TopicA2M = ""

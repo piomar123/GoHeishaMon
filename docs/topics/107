@@ -1,0 +1,6 @@
+TopicNumber = 107
+TopicName = "Liquid_Type"
+TopicBit = 20
+TopicFunction = "getBit1"
+TopicUnit = "LiquidType"
+TopicA2M = ""

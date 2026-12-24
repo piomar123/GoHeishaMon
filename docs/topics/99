@@ -1,0 +1,6 @@
+TopicNumber = 99
+TopicName = "Buffer_Installed"
+TopicBit = 24
+TopicFunction = "getBit5and6"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

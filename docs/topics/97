@@ -1,0 +1,6 @@
+TopicNumber = 97
+TopicName = "Heater_Start_Delta"
+TopicBit = 105
+TopicFunction = "getIntMinus128"
+TopicUnit = "Kelvin"
+TopicA2M = ""

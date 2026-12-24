@@ -1,0 +1,6 @@
+TopicNumber = 121
+TopicName = "External_Error_Signal"
+TopicBit = 23
+TopicFunction = "getBit3and4"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

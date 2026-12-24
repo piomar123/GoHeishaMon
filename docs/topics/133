@@ -1,0 +1,6 @@
+TopicNumber = 133
+TopicName = "Bivalent_Advanced_DHW"
+TopicBit = 26
+TopicFunction = "getBit1and2"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

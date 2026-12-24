@@ -1,0 +1,6 @@
+TopicNumber = 116
+TopicName = "Second_Inlet_Temp"
+TopicBit = 126
+TopicFunction = "getIntMinus128"
+TopicUnit = "Celsius"
+TopicA2M = ""

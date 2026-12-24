@@ -1,0 +1,6 @@
+TopicNumber = 101
+TopicName = "Solar_Mode"
+TopicBit = 24
+TopicFunction = "getBit3and4"
+TopicUnit = "SolarModeDesc"
+TopicA2M = ""

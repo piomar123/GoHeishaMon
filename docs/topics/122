@@ -1,0 +1,6 @@
+TopicNumber = 122
+TopicName = "External_Compressor_Control"
+TopicBit = 23
+TopicFunction = "getBit1and2"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

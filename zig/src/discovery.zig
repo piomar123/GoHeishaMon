@@ -4,7 +4,7 @@
 /// and `MakeSwitchTopic` (taw2mqtt.go:491-498) plus the three PowerfulMode
 /// variants built in `buildSwitchTopics` (compat_discovery_test.go:168-207).
 ///
-/// The Go code iterates `AllTopics` (95 entries) and `SwitchTopics` (8 entries)
+/// The Go code iterates `AllTopics` (95 entries there, 144 here) and `SwitchTopics` (8 entries)
 /// and publishes one JSON config payload per entity to a discovery topic of the
 /// form `<base>/<type>/TEST-<name>/config`, which Home Assistant never sees. Here
 /// the documents go to HA's discovery prefix instead, as
@@ -53,7 +53,7 @@ pub const Options = struct {
 };
 
 // ---------------------------------------------------------------------------
-// Sensor discovery (95 entries, one per topic in AllTopics)
+// Sensor discovery (one per topic in AllTopics)
 // ---------------------------------------------------------------------------
 
 /// Generate the discovery topic for sensor at `index`.

@@ -1,6 +1,6 @@
 /// Decoder functions for Panasonic heat pump telemetry.
 ///
-/// Single-byte decoders: pure byte -> string mapping (14 functions).
+/// Single-byte decoders: pure byte -> string mapping (19 functions).
 /// Multi-byte decoders: operate on the full 203-byte data frame.
 ///
 /// The output strings are HeishaMon's; where the Go collector differed, HeishaMon wins
@@ -115,6 +115,31 @@ pub fn getBit5and6(input: u8, buf: []u8) []const u8 {
     return fmtInt(buf, @as(i32, ((input >> 2) & 0b11)) - 1);
 }
 
+/// Bit 1 (the top bit), 0 or 1. The only bit field HeishaMon does not offset by one.
+pub fn getBit1(input: u8, buf: []u8) []const u8 {
+    return fmtInt(buf, input >> 7);
+}
+
+/// High nibble: (input >> 4) - 1
+pub fn getFirstByte(input: u8, buf: []u8) []const u8 {
+    return fmtInt(buf, @as(i32, input >> 4) - 1);
+}
+
+/// Low nibble: (input & 0b1111) - 1
+pub fn getSecondByte(input: u8, buf: []u8) []const u8 {
+    return fmtInt(buf, @as(i32, input & 0b1111) - 1);
+}
+
+/// (int(input) - 1) / 50, formatted as %.2f
+pub fn getIntMinus1Div50(input: u8, buf: []u8) []const u8 {
+    return fmtFloat2(buf, @as(f64, @as(i32, input) - 1) / 50.0);
+}
+
+/// Mixing valve controller output in half percents: (int(input) - 1) / 2, as %.1f
+pub fn getValvePID(input: u8, buf: []u8) []const u8 {
+    return fmtFloat1(buf, @as(f64, @as(i32, input) - 1) / 2.0);
+}
+
 /// Unknown function always returns "-1"
 pub fn unknown(_: u8, buf: []u8) []const u8 {
     @memcpy(buf[0..2], "-1");
@@ -201,6 +226,11 @@ pub fn getDecoderByName(name: []const u8) ?DecoderFn {
         .{ "getPower", getPower },
         .{ "getBit3and4", getBit3and4 },
         .{ "getBit5and6", getBit5and6 },
+        .{ "getBit1", getBit1 },
+        .{ "getFirstByte", getFirstByte },
+        .{ "getSecondByte", getSecondByte },
+        .{ "getIntMinus1Div50", getIntMinus1Div50 },
+        .{ "getValvePID", getValvePID },
         .{ "unknown", unknown },
     };
     inline for (decoders) |entry| {

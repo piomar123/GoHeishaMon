@@ -1,0 +1,6 @@
+TopicNumber = 139
+TopicName = "Heating_Control"
+TopicBit = 30
+TopicFunction = "getBit5and6"
+TopicUnit = "HeatingControl"
+TopicA2M = ""

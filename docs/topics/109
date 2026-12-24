@@ -1,0 +1,6 @@
+TopicNumber = 109
+TopicName = "Anti_Freeze_Mode"
+TopicBit = 20
+TopicFunction = "getBit5and6"
+TopicUnit = "DisabledEnabled"
+TopicA2M = ""

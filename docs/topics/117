@@ -1,0 +1,6 @@
+TopicNumber = 117
+TopicName = "Economizer_Outlet_Temp"
+TopicBit = 127
+TopicFunction = "getIntMinus128"
+TopicUnit = "Celsius"
+TopicA2M = ""

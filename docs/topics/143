@@ -1,0 +1,6 @@
+TopicNumber = 143
+TopicName = "DHW_Sensor_Selection"
+TopicBit = 11
+TopicFunction = "getBit7and8"
+TopicUnit = "DHWSensorType"
+TopicA2M = ""

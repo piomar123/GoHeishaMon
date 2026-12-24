@@ -1,0 +1,6 @@
+TopicNumber = 136
+TopicName = "Bivalent_Advanced_Start_Delay"
+TopicBit = 67
+TopicFunction = "getIntMinus1"
+TopicUnit = "Minutes"
+TopicA2M = ""

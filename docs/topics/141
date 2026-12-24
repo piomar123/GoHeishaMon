@@ -1,0 +1,6 @@
+TopicNumber = 141
+TopicName = "Quiet_Mode_Priority"
+TopicBit = 11
+TopicFunction = "getBit3and4"
+TopicUnit = "QuietModePriority"
+TopicA2M = ""

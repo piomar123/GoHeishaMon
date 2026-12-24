@@ -1,0 +1,6 @@
+TopicNumber = 131
+TopicName = "Bivalent_Start_Temp"
+TopicBit = 65
+TopicFunction = "getIntMinus128"
+TopicUnit = "Celsius"
+TopicA2M = ""

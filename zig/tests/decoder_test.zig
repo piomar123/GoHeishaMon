@@ -46,11 +46,11 @@ test "all single-byte decoders from fixture" {
         }
     }
 
-    // Assert the fixture was fully exercised (14 functions x 256 inputs) so a
+    // Assert the fixture was fully exercised (19 functions x 256 inputs) so a
     // silently shrinking fixture cannot pass. This replaces a progress print:
     // stray output on the test binary's streams makes Zig's build runner
     // mis-parse the --listen=- protocol and report a failed step.
-    try std.testing.expectEqual(@as(usize, 3584), total_tests);
+    try std.testing.expectEqual(@as(usize, 4864), total_tests);
 }
 
 /// Base64 decode for multi-byte decoder inputs.

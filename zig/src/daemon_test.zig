@@ -673,7 +673,7 @@ test "status outranks telemetry in the outbox" {
         .retained = true,
     }));
     // The availability message is the first thing the session writes, so a broker
-    // that comes back mid-frame is seen as online before 95 values are.
+    // that comes back mid-frame is seen as online before every value is.
     h.step();
     try testing.expectEqual(mqtt.PRIORITY_STATUS, h.d.sess.queuedPriority("panasonic_heat_pump/main/Status") orelse return error.Fail);
     try testing.expectEqual(mqtt.PRIORITY_NORMAL, h.d.sess.queuedPriority("panasonic_heat_pump/main/Heating_Power") orelse return error.Fail);

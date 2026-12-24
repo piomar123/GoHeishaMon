@@ -1,0 +1,6 @@
+TopicNumber = 93
+TopicName = "Pump_Duty"
+TopicBit = 172
+TopicFunction = "getIntMinus1"
+TopicUnit = "Duty"
+TopicA2M = ""

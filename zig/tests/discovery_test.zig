@@ -42,7 +42,7 @@ test "sensor discovery topic for regular sensor" {
     );
 }
 
-test "sensor discovery topic for last entry" {
+test "sensor discovery topic for the last entry Go has" {
     var buf: [discovery.MAX_DISC_TOPIC_LEN]u8 = undefined;
     // index 94 = Zones_State
     const topic = try discovery.sensorDiscTopic(&buf, test_opts, 94);
@@ -354,7 +354,7 @@ test "TooLong on tiny topic buffer" {
 // Unit test: all sensors produce valid JSON
 // ---------------------------------------------------------------------------
 
-test "all 95 sensor payloads are valid JSON" {
+test "all sensor payloads are valid JSON" {
     var buf: [discovery.MAX_PAYLOAD_LEN]u8 = undefined;
     for (0..topics.NUMBER_OF_TOPICS) |i| {
         const payload = try discovery.sensorPayload(&buf, test_opts, i);
@@ -392,7 +392,7 @@ test "all 8 switch payloads are valid JSON" {
 // `testdata/ha_discovery.json`, which was produced by the Go implementation
 // (`src/compat_discovery_test.go`). The fixture has two top-level arrays:
 // `sensors` (95 entries with index, topic, payload) and `switches` (8
-// entries with key, topic, payload).
+// entries with key, topic, payload). TOP95 and up are not in Go (CE-036).
 test "differential: sensor payloads match Go golden fixture" {
     const content = try fixture_reader.readFixture(
         testing.allocator,
@@ -409,7 +409,7 @@ test "differential: sensor payloads match Go golden fixture" {
     defer parsed.deinit();
 
     const sensors = parsed.value.object.get("sensors").?.array;
-    try testing.expectEqual(topics.NUMBER_OF_TOPICS, sensors.items.len);
+    try testing.expectEqual(@as(usize, 95), sensors.items.len);
 
     var topic_buf: [discovery.MAX_DISC_TOPIC_LEN]u8 = undefined;
     var payload_buf: [discovery.MAX_PAYLOAD_LEN]u8 = undefined;

@@ -1,0 +1,6 @@
+TopicNumber = 96
+TopicName = "Heater_Delay_Time"
+TopicBit = 104
+TopicFunction = "getIntMinus1"
+TopicUnit = "Minutes"
+TopicA2M = ""

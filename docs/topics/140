@@ -1,0 +1,6 @@
+TopicNumber = 140
+TopicName = "Smart_DHW"
+TopicBit = 24
+TopicFunction = "getBit1and2"
+TopicUnit = "SmartDHW"
+TopicA2M = ""

@@ -1,0 +1,6 @@
+TopicNumber = 104
+TopicName = "Solar_Frost_Protection"
+TopicBit = 63
+TopicFunction = "getIntMinus128"
+TopicUnit = "Celsius"
+TopicA2M = ""

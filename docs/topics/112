@@ -1,0 +1,6 @@
+TopicNumber = 112
+TopicName = "Z2_Sensor_Settings"
+TopicBit = 22
+TopicFunction = "getFirstByte"
+TopicUnit = "ZonesSensorType"
+TopicA2M = ""
