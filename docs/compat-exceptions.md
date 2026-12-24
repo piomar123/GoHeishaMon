@@ -381,7 +381,7 @@ Each entry has:
 | --- | --- |
 | Category | Correctness |
 | Go behavior | No command sets the heat and cool curves; they are published as sixteen separate topics. |
-| Zig behavior | `<set_base>/SetCurves` takes HeishaMon's JSON with any subset of the sixteen values (see `docs/configuration.md`). Values left out stay `0x00` in the frame, which the pump reads as "keep". The whole command is refused when the JSON has an unknown or repeated key, a string or fraction where a number belongs, anything after the object, a value outside -127..127 (-128 would encode as "keep"), or no value at all. It obeys `Readonly`, and a retained message is ignored, as for every command. `<Mqtt_topic_base>/Curves` publishes all sixteen values in the same JSON whenever one changes and after `ForceRefreshTime`, QoS 0, not retained. The limit for a command payload is 512 bytes instead of 256, because a full `SetCurves` is a little over 300; the "queued" log line shows the first 128. |
+| Zig behavior | `<set_base>/SetCurves` takes HeishaMon's JSON with any subset of the sixteen values (see `docs/configuration.md`). Values left out stay `0x00` in the frame, which the pump reads as "keep". The whole command is refused when the JSON has an unknown or repeated key, a string or fraction where a number belongs, anything after the object, a value outside -127..127 (-128 would encode as "keep"), or no value at all. It obeys `Readonly`, and a retained message is ignored, as for every command. `<Mqtt_topic_base>/Curves` publishes all sixteen values in the same JSON whenever one changes and after `ForceRefreshTime`, QoS 0, not retained. The limit for a command payload is 1024 bytes (CE-041), because a full `SetCurves` is a little over 300, and about 900 when indented; the "queued" log line shows the first 128. |
 | Rationale | One command changes a curve in one frame; four separate ones would run the pump on half-changed curves in between. Refusing an unknown key catches a typo that would otherwise change nothing and say nothing. |
 | Test | `curves.test.a partial SetCurves changes only the bytes named`, `curves.test.a full SetCurves maps all 16 values`, `curves.test.bad SetCurves payloads are refused`, `curves.test.Curves state is one line of the SetCurves JSON, and encodes back to the same bytes`, `telemetry.test.Curves is published once, again after reset, and again if the sink refused it`, `policy_test.test.SetCurves is refused when Readonly is set`, `daemon_test.test.a full SetCurves, longer than 300 bytes, reaches the queue` |
 
@@ -414,6 +414,16 @@ Each entry has:
 | Zig behavior | When the MQTT session comes back, the next frame publishes every topic again, including the curves, the extra block and the raw packet when those are on. The first connection after a start needs nothing extra. |
 | Rationale | The values are QoS 0 and not retained. A restarted broker has none of them, so with a long `ForceRefreshTime` a subscriber that restarted with it would show most entities as unknown until then. The cost is one burst per reconnect. |
 | Test | `daemon_test.test.coming back online publishes unchanged values again`, integration scenario `aquarea` |
+
+### CE-041: A message over 1024 bytes is refused
+
+| Field | Value |
+| --- | --- |
+| Category | Reliability |
+| Go behavior | Paho allocates whatever the broker sends, so a payload of any length reaches the handler. |
+| Zig behavior | A message with a payload over 1024 bytes, or a topic over 160, is skipped as it arrives, acknowledged, and logged as `message on <topic> refused: <n> bytes, the limit is 1024`. The session, the messages behind it and later commands are not affected, and neither is the next session when the message is retained. Up to 20 QoS 2 messages may be in flight at once, Mosquitto's default. |
+| Rationale | The collector has no heap, so the receive buffer has a fixed size. No valid command comes near the limit. |
+| Test | `mqtt_test.test.an oversized message is skipped and acknowledged, and the session goes on`, `mqtt_test.test.a burst of qos 2 messages is delivered whole`, `daemon_test.test.a message over the limit is refused in the log, and the session stays up`, integration scenario `aquarea` |
 
 ## Valid input parity
 

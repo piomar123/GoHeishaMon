@@ -49,11 +49,11 @@ pub const BROKER_STATE_LEN: usize = 96;
 /// Discovery documents offered to the outbox per step. Bounded so a reconnect
 /// burst cannot take every slot away from telemetry (CE-019).
 pub const DISCOVERY_PER_STEP: usize = 8;
-/// Payload ceiling for an inbound command, the session's own (`mqtt.MAX_PAYLOAD`). A
+/// Payload ceiling for an inbound command, the session's own (`mqtt.MAX_IN_PAYLOAD`). A
 /// raw frame is at most 220 hex characters, but a `SetCurves` with all sixteen values
-/// is a little over 300 bytes, more when it is indented. Anything longer is refused before
-/// the encoder sees it, which keeps a 400 KB publish from being decoded at all.
-pub const MAX_COMMAND_PAYLOAD: usize = mqtt.MAX_PAYLOAD;
+/// is a little over 300 bytes, and about 900 when it is indented. The session refuses
+/// anything longer itself (`onOversized`).
+pub const MAX_COMMAND_PAYLOAD: usize = mqtt.MAX_IN_PAYLOAD;
 /// How much of a payload the "queued" log line shows; the rest is cut to fit the line.
 const MAX_LOGGED_PAYLOAD: usize = 128;
 
@@ -371,7 +371,7 @@ pub const Daemon = struct {
         self.gate_was_ready = report.gate_open;
         self.logf(if (report.gate_open) .info else .err, "{s}", .{report.detail()});
         self.subscribeCommands();
-        self.sess.setHandler(.{ .ptr = @ptrCast(self), .on_message = onMqttMessage });
+        self.sess.setHandler(.{ .ptr = @ptrCast(self), .on_message = onMqttMessage, .on_oversized = onOversized });
         self.sess.start(now_ms);
         if (self.cfg.mqtt_topic_base.len == 0) {
             self.logf(.err, "no topic base configured; telemetry cannot be published", .{});
@@ -605,6 +605,14 @@ pub const Daemon = struct {
     fn onMqttMessage(ptr: *anyopaque, msg: mqtt.Incoming) void {
         const self: *Daemon = @ptrCast(@alignCast(ptr));
         self.deliver(msg);
+    }
+
+    /// Logged at once, not through `last_refusal`: a burst of them is worth a burst of lines.
+    fn onOversized(ptr: *anyopaque, topic: []const u8, payload_len: usize) void {
+        const self: *Daemon = @ptrCast(@alignCast(ptr));
+        self.stats.inbound += 1;
+        self.stats.commands_refused += 1;
+        self.logf(.warn, "message on {s} refused: {d} bytes, the limit is {d}", .{ topic, payload_len, mqtt.MAX_IN_PAYLOAD });
     }
 
     /// The command path, separate from the vtable so a test can feed it a message

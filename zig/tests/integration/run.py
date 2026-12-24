@@ -1836,14 +1836,47 @@ def scenario_aquarea(report, binary, runner):
         s.check("and leaves every other curve byte alone", frames and sum(1 for b in frames[0][4:-1] if b) == 1)
 
         before = s.sim.command_count()
-        H.publish(s.port, SET + "/SetCurves", '{"zone2":{"heat":{"target":{"low":33}}}}'.ljust(600))
-        s.check("a 600-byte SetCurves never reaches the pump", not s.wait(lambda: s.sim.command_count() > before, 5))
+        H.publish(s.port, SET + "/SetCurves", '{"zone2":{"heat":{"target":{"low":33}}}}'.ljust(1100))
+        s.check("a 1100-byte SetCurves never reaches the pump", not s.wait(lambda: s.sim.command_count() > before, 5))
         s.sim.set_values(Main_Inlet_Temp=160)
         got = s.sub.wait_for(BASE + "/Main_Inlet_Temp", lambda p: p == "32", 15)
         s.check("and telemetry goes on", got is not None)
         s.check("over the same session", d.log().count("broker online") == 1, d.log()[-300:])
         H.publish(s.port, SET + "/SetCurves", '{"zone2":{"heat":{"target":{"low":31}}}}')
         s.check("and so do commands", s.wait(lambda: s.saw_command(80, 159, before), 15))
+
+        # An indented payload works like a compact one.
+        whole = json.loads(curves)
+        for zone in whole.values():
+            for curve in zone.values():
+                curve["target"] = {"high": 45, "low": 35}
+                curve["outside"] = {"high": 7, "low": -20}
+        for indent, low in ((2, 41), (4, 42)):
+            whole["zone2"]["heat"]["target"]["low"] = low
+            H.publish(s.port, SET + "/SetCurves", json.dumps(whole, indent=indent))
+            s.check(
+                "a SetCurves indented by %d reaches the pump" % indent,
+                s.wait(lambda: s.saw_command(80, 128 + low, before), 15),
+            )
+
+        # One over the limit is refused, whatever its size, and costs nothing else: not
+        # the session, not the broker's window of unacknowledged messages, and not every
+        # session after this one when it is retained.
+        before = s.sim.command_count()
+        H.publish(s.port, SET + "/SetCurves", "x" * 3000, retain=True)
+        for size in [1100] * 25 + [5000]:
+            H.publish(s.port, SET + "/SetCurves", "x" * size)
+        s.check("every oversized message is refused in the log", s.wait(lambda: d.log().count(" refused: ") >= 28, 10), "%d" % d.log().count(" refused: "))
+        s.check("and none reaches the pump", s.sim.command_count() == before)
+        subprocess.run(
+            ["mosquitto_pub", "-h", "127.0.0.1", "-p", str(s.port), "-t", SET + "/SetCurves", "-q", "2", "-l"],
+            input="".join('{"zone2":{"heat":{"target":{"low":%d}}}}\n' % v for v in range(1, 9)),
+            text=True,
+            timeout=20,
+        )
+        arrived = s.wait(lambda: all(s.saw_command(80, 128 + v, before) for v in range(1, 9)), 40)
+        s.check("eight commands sent at once all reach the pump", arrived)
+        s.check("still over the same session", d.log().count("broker online") == 1, d.log()[-300:])
 
         H.publish(s.port, SET + "/OSCommand", "touch " + touched)
         s.check(

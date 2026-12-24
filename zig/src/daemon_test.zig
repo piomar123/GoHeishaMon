@@ -731,9 +731,23 @@ test "a full SetCurves, longer than 300 bytes, reaches the queue" {
     try testing.expect(h.logs.mentions("...\" queued"));
     try testing.expect(!h.logs.mentions("log line too long"));
 
-    h.deliver("SetCurves", "{" ++ " " ** 512 ++ json[1..]);
-    try testing.expectEqual(@as(usize, 1), h.d.lp.commands.count);
-    try testing.expectEqual(daemon.Daemon.Refusal.bad_payload, h.d.last_refusal);
+    // Indented by four, as an editor or a script may leave it: about 900 bytes.
+    h.deliver("SetCurves", "{" ++ " " ** 600 ++ json[1..]);
+    try testing.expectEqual(@as(usize, 2), h.d.lp.commands.count);
+}
+
+test "a message over the limit is refused in the log, and the session stays up" {
+    var h = Harness{};
+    h.build(base_config);
+    try h.comeOnline();
+    const topic = "panasonic_heat_pump/commands/SetCurves";
+    const len = 2 + topic.len + 2000;
+    h.brk.lb.feed(&[_]u8{ 0x30, @intCast(len % 128 | 0x80), @intCast(len / 128), 0, topic.len });
+    h.brk.lb.feed(topic ++ "x" ** 2000);
+    h.settle(3);
+    try testing.expect(h.d.sess.isOnline());
+    try testing.expect(h.logs.mentions("message on " ++ topic ++ " refused: 2000 bytes, the limit is 1024"));
+    try testing.expectEqual(@as(usize, 0), h.d.lp.commands.count);
 }
 
 test "readonly refuses every mutating command" {

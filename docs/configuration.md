@@ -155,7 +155,7 @@ The full form is `zone1` and `zone2`, each with `heat` and `cool`, each with
 `target` is the water temperature and `outside` the outdoor temperature it belongs
 to: `target.high` goes with `outside.low`, and `target.low` with `outside.high`. A
 payload with a misspelt key, a value outside -127..127 or no value at all is
-refused as a whole.
+refused as a whole. It may be indented, up to 1024 bytes.
 
 `<Mqtt_topic_base>/Curves` publishes the current values in the same format, so
 its content can be edited and sent back (CE-037).

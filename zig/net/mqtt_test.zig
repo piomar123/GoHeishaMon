@@ -596,6 +596,69 @@ test "retained messages on a command topic are dropped" {
     try expectString("on", h.sink.payloadStr());
 }
 
+/// Steps until nothing more arrives, counting PUBACKs and PUBRECs, and finishing the QoS 2
+/// handshakes like a broker.
+fn countAcks(h: *Harness) usize {
+    var acks: usize = 0;
+    for (0..60) |_| {
+        h.step();
+        while (h.recv()) |pkt| {
+            var buf: [4]u8 = undefined;
+            if (pkt.typ == 0x40) acks += 1;
+            if (pkt.typ == 0x50) {
+                acks += 1;
+                h.send(pkt2(&buf, 0x62, pkt.id()));
+            }
+        }
+    }
+    return acks;
+}
+
+test "an oversized message is skipped and acknowledged, and the session goes on" {
+    // In the buffer but over the payload limit; larger than the buffer; a long length field;
+    // a topic longer than the limit, on the wildcard filter.
+    const long_topic = "aquarea/" ++ "a" ** 3000 ++ "/b/set";
+    const cases = [_]struct { topic: []const u8, len: usize }{
+        .{ .topic = "Aquarea/set/Power", .len = 1100 },
+        .{ .topic = "Aquarea/set/Power", .len = 1300 },
+        .{ .topic = "Aquarea/set/Power", .len = 20_000 },
+        .{ .topic = long_topic, .len = 1 },
+        .{ .topic = long_topic, .len = 5_000 },
+    };
+    const payload = [_]u8{0x30} ** 20_000; // bytes that look like packet headers
+    for (cases) |case| for ([_]u8{ 0, 1, 2 }) |qos| for ([_]bool{ false, true }) |retain| {
+        var h = Harness{};
+        try h.online(&[_][]const u8{ "Aquarea/set/#", "aquarea/+/+/set" });
+        var buf: [24_000]u8 = undefined;
+        const pkt = publishPkt(&buf, case.topic, payload[0..case.len], qos, retain, false, 0x1234);
+        var at: usize = 0;
+        while (at < pkt.len) : (at += 700) {
+            h.send(pkt[at..@min(at + 700, pkt.len)]);
+            h.step();
+        }
+        try expectEqual(@as(usize, if (qos == 0) 0 else 1), countAcks(&h));
+        try expectEqual(mqtt.SessionState.online, h.session.state);
+        try expectEqual(@as(u64, 0), h.session.stats.reconnects);
+        try expectEqual(@as(usize, 0), h.sink.count);
+
+        h.send(publishPkt(&buf, "Aquarea/set/Power", "on", 1, false, false, 78));
+        try expectEqual(@as(usize, 1), countAcks(&h));
+        try expectString("on", h.sink.payloadStr());
+    };
+}
+
+test "a burst of qos 2 messages is delivered whole" {
+    // Mosquitto sends up to 20 before it waits for an answer.
+    var h = Harness{};
+    try h.online(&[_][]const u8{"Aquarea/set/#"});
+    var all: [2048]u8 = undefined;
+    var len: usize = 0;
+    for (1..21) |id| len += publishPkt(all[len..], "Aquarea/set/Mode", "2", 2, false, false, @intCast(id)).len;
+    h.send(all[0..len]);
+    try expectEqual(@as(usize, 20), countAcks(&h));
+    try expectEqual(@as(usize, 20), h.sink.count);
+}
+
 test "stale control messages are rejected by the qos 2 handshake" {
     var h = Harness{};
     try h.online(&[_][]const u8{"Aquarea/set/#"});

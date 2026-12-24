@@ -49,9 +49,12 @@ pub const MAX_TOPIC: usize = 160;
 pub const MAX_PAYLOAD: usize = 512;
 /// One whole packet, fixed header included.
 pub const MAX_PACKET: usize = 5 + 2 + MAX_TOPIC + MAX_PAYLOAD;
+/// Longest payload received: a `SetCurves` with every value, indented by four, is
+/// about 900 bytes. A longer message is skipped, acknowledged and reported (CE-041).
+pub const MAX_IN_PAYLOAD: usize = 1024;
 /// Received bytes held at once: one maximum packet plus slack, so a partial
 /// read always completes rather than stalling the parser.
-pub const MAX_RX: usize = MAX_PACKET + 64;
+pub const MAX_RX: usize = 5 + 2 + MAX_TOPIC + MAX_IN_PAYLOAD + 64;
 
 /// Outgoing buffer bound. A publish is the biggest thing the session writes
 /// one-at-a-time, but a SUBSCRIBE carries every filter in one packet: this daemon
@@ -67,13 +70,15 @@ pub const OUTBOX_LEN: usize = 48;
 pub const MAX_SUBSCRIPTIONS: usize = 24;
 /// Size coreMQTT requires for PUBACK/PUBREC/PUBREL/PUBCOMP.
 const ACK_SIZE: usize = c.MQTT_PUBLISH_ACK_PACKET_SIZE;
-/// How many inbound QoS 2 handshakes are remembered at once.
-const QOS2_SLOTS: usize = 4;
+/// How many inbound QoS 2 handshakes are remembered at once. Mosquitto starts up to 20
+/// (`max_inflight_messages`) before it waits for an answer, and one there is no room for
+/// is lost: brokers send an unanswered message again only on a new session.
+const QOS2_SLOTS: usize = 20;
 /// Acks owed to the broker while another packet is still being written. Commands
 /// are rare and human-paced, so this only fills when the socket has stopped
 /// draining while the broker keeps sending; the session is dropped then,
 /// because an ack can neither be skipped nor written over a half-sent packet.
-pub const ACK_QUEUE_LEN: usize = 16;
+pub const ACK_QUEUE_LEN: usize = 2 * QOS2_SLOTS;
 /// Re-sends an unacknowledged QoS 1 publish this many times before declaring the
 /// session broken.
 pub const PUBLISH_RETRY_MAX: u8 = 3;
@@ -107,6 +112,9 @@ pub const Handler = struct {
     /// Called for every message that passes the filters. Runs on the loop's
     /// stack: it must not block, and it must copy what it needs.
     on_message: *const fn (ptr: *anyopaque, msg: Incoming) void,
+    /// Called instead of `on_message` for a message over this client's bounds. `topic`
+    /// may be cut to `MAX_TOPIC`.
+    on_oversized: ?*const fn (ptr: *anyopaque, topic: []const u8, payload_len: usize) void = null,
 };
 
 pub const SessionState = enum {
@@ -222,13 +230,39 @@ const Slot = struct {
     }
 };
 
+/// A PUBLISH larger than the receive buffer, thrown away as it arrives. Its packet
+/// identifier is picked up on the way: an unacknowledged message would hold one of the
+/// broker's in-flight places until the next session, and a retained one that ended the
+/// session would end every later one too.
+const Skip = struct {
+    left: usize = 0,
+    /// Bytes until the packet identifier, which is two bytes long when there is one.
+    until_id: usize = 0,
+    id_left: u8 = 0,
+    id: u16 = 0,
+    qos: u8 = 0,
+
+    /// Passes over the next bytes of the packet and returns how many belong to it.
+    fn take(self: *Skip, bytes: []const u8) usize {
+        const n = @min(self.left, bytes.len);
+        var at = @min(self.until_id, n);
+        self.until_id -= at;
+        while (self.until_id == 0 and self.id_left > 0 and at < n) : (at += 1) {
+            self.id = self.id << 8 | bytes[at];
+            self.id_left -= 1;
+        }
+        self.left -= n;
+        return n;
+    }
+};
+
 /// A PUBLISH received at QoS 2, kept until its PUBREL arrives.
 const Received = struct {
     used: bool = false,
     id: u16 = 0,
     topic: [MAX_TOPIC]u8 = [_]u8{0} ** MAX_TOPIC,
     topic_len: u16 = 0,
-    payload: [MAX_PAYLOAD]u8 = [_]u8{0} ** MAX_PAYLOAD,
+    payload: [MAX_IN_PAYLOAD]u8 = [_]u8{0} ** MAX_IN_PAYLOAD,
     payload_len: u16 = 0,
 
     fn topicStr(self: *const Received) []const u8 {
@@ -294,6 +328,7 @@ pub const Session = struct {
 
     rx: [MAX_RX]u8 = [_]u8{0} ** MAX_RX,
     rx_len: usize = 0,
+    skip: Skip = .{},
     inbound: [QOS2_SLOTS]Received = undefined,
 
     last_rx_ms: i64 = 0,
@@ -357,6 +392,7 @@ pub const Session = struct {
         self.awaiting = null;
         self.disconnect_sent = false;
         self.rx_len = 0;
+        self.skip = .{};
         self.why = .none;
         self.ping_awaiting = false;
         self.inbound_reset();
@@ -975,6 +1011,12 @@ pub const Session = struct {
 
     fn parsePackets(self: *Session, now_ms: i64) void {
         while (true) {
+            if (self.skip.left > 0) {
+                self.consume(self.skip.take(self.rx[0..self.rx_len]));
+                if (self.skip.left > 0) return;
+                self.acknowledge(self.skip.qos, self.skip.id, now_ms);
+                if (!self.active()) return;
+            }
             if (self.rx_len > 0 and !Header.isFromServer(self.rx[0])) {
                 self.fail(now_ms, .io);
                 return;
@@ -982,9 +1024,13 @@ pub const Session = struct {
             const scanned = Header.scan(self.rx[0..self.rx_len]);
             const hdr = switch (scanned) {
                 .incomplete => return,
-                .malformed, .too_large => {
+                .malformed => {
                     self.fail(now_ms, .io);
                     return;
+                },
+                .too_large => |h| {
+                    if (!self.startSkip(h, now_ms)) return;
+                    continue;
                 },
                 .header => |h| h,
             };
@@ -997,11 +1043,56 @@ pub const Session = struct {
                 self.rx_len = 0;
                 return;
             }
-            const rest = self.rx_len - hdr.total;
-            std.mem.copyForwards(u8, self.rx[0..rest], self.rx[hdr.total..self.rx_len]);
-            self.rx_len = rest;
+            self.consume(hdr.total);
             if (!self.active()) return;
         }
+    }
+
+    fn consume(self: *Session, n: usize) void {
+        const rest = self.rx_len - n;
+        std.mem.copyForwards(u8, self.rx[0..rest], self.rx[n..self.rx_len]);
+        self.rx_len = rest;
+    }
+
+    /// Begins to skip a packet the receive buffer cannot hold. False when it has to wait
+    /// for the topic, or when it ended the session.
+    fn startSkip(self: *Session, hdr: Header, now_ms: i64) bool {
+        const qos: u8 = (hdr.type >> 1) & 3;
+        if (hdr.type & 0xF0 != 0x30 or qos == 3) {
+            self.fail(now_ms, .io);
+            return false;
+        }
+        const topic_at = hdr.header_len + 2;
+        if (self.rx_len < topic_at) return false;
+        const topic_len = @as(usize, self.rx[hdr.header_len]) << 8 | self.rx[hdr.header_len + 1];
+        const before_payload = 2 + topic_len + @as(usize, if (qos > 0) 2 else 0);
+        if (before_payload > hdr.remaining) {
+            self.fail(now_ms, .io);
+            return false;
+        }
+        const shown = @min(topic_len, MAX_TOPIC);
+        if (self.rx_len < topic_at + shown) return false;
+        self.reportOversized(self.rx[topic_at..][0..shown], hdr.remaining - before_payload);
+        self.skip = .{
+            .left = hdr.total,
+            .until_id = topic_at + topic_len,
+            .id_left = if (qos > 0) 2 else 0,
+            .qos = qos,
+        };
+        return true;
+    }
+
+    fn reportOversized(self: *Session, topic: []const u8, payload_len: usize) void {
+        self.stats.dropped_inbound += 1;
+        const h = self.handler orelse return;
+        if (h.on_oversized) |report| report(h.ptr, topic, payload_len);
+    }
+
+    /// Answers a PUBLISH that is not going to be delivered. The broker would otherwise
+    /// keep it, and its in-flight place, for the rest of the session.
+    fn acknowledge(self: *Session, qos: u8, id: u16, now_ms: i64) void {
+        if (qos == 1) self.sendAck(c.MQTT_PACKET_TYPE_PUBACK, id, now_ms);
+        if (qos == 2) self.sendAck(c.MQTT_PACKET_TYPE_PUBREC, id, now_ms);
     }
 
     /// `body` is everything after the fixed header: exactly the remaining length,
@@ -1107,8 +1198,9 @@ pub const Session = struct {
         const topic = slice(pinfo.pTopicName, pinfo.topicNameLength);
         const payload = slice(@ptrCast(pinfo.pPayload), pinfo.payloadLength);
         const qos = qosFrom(pinfo.qos);
-        if (topic.len == 0 or topic.len > MAX_TOPIC or payload.len > MAX_PAYLOAD) {
-            self.stats.dropped_inbound += 1;
+        if (topic.len == 0 or topic.len > MAX_TOPIC or payload.len > MAX_IN_PAYLOAD) {
+            self.reportOversized(topic[0..@min(topic.len, MAX_TOPIC)], payload.len);
+            self.acknowledge(@intFromEnum(qos), id, now_ms);
             return;
         }
 
@@ -1119,8 +1211,7 @@ pub const Session = struct {
             self.stats.dropped_inbound += 1;
             // Acknowledge it anyway: a broker that never gets an answer for a
             // retained message would send it again forever.
-            if (pinfo.qos == c.MQTTQoS1) self.sendAck(c.MQTT_PACKET_TYPE_PUBACK, id, now_ms);
-            if (pinfo.qos == c.MQTTQoS2) self.sendAck(c.MQTT_PACKET_TYPE_PUBREC, id, now_ms);
+            self.acknowledge(@intFromEnum(qos), id, now_ms);
             return;
         }
 
@@ -1139,8 +1230,8 @@ pub const Session = struct {
                     return;
                 }
                 if (!self.storeInbound(id, topic, payload)) {
-                    // No room to remember the handshake. Saying nothing lets the
-                    // broker retry, which is better than delivering twice.
+                    // No room to remember the handshake: more at once than
+                    // `QOS2_SLOTS`, which no broker's default allows.
                     return;
                 }
                 self.sendAck(c.MQTT_PACKET_TYPE_PUBREC, id, now_ms);
@@ -1370,6 +1461,7 @@ pub const Session = struct {
         self.staged = .none;
         self.staged_slot = null;
         self.rx_len = 0;
+        self.skip = .{};
         for (&self.inbound) |*r| r.* = .{};
         self.ack_len = 0;
         self.ping_awaiting = false;
@@ -1461,7 +1553,7 @@ pub const Header = struct {
         /// A header that no MQTT packet can produce.
         malformed,
         /// A packet larger than this client buffers.
-        too_large,
+        too_large: Header,
         header: Header,
     };
 
@@ -1479,13 +1571,13 @@ pub const Header = struct {
                 continue;
             }
             const header_len = i + 1;
-            if (remaining > MAX_RX - header_len) return .too_large;
-            return .{ .header = .{
+            const hdr = Header{
                 .type = buf[0],
                 .header_len = header_len,
                 .remaining = remaining,
                 .total = header_len + remaining,
-            } };
+            };
+            return if (hdr.total > MAX_RX) .{ .too_large = hdr } else .{ .header = hdr };
         }
         return .malformed; // more than four length bytes
     }
