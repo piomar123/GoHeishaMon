@@ -3,7 +3,8 @@
 /// Single-byte decoders: pure byte -> string mapping (14 functions).
 /// Multi-byte decoders: operate on the full 203-byte data frame.
 ///
-/// All output strings match the Go oracle exactly.
+/// The output strings are HeishaMon's; where the Go collector differed, HeishaMon wins
+/// (docs/compat-exceptions.md, CE-035).
 
 const std = @import("std");
 
@@ -19,18 +20,22 @@ fn fmtFloat2(buf: []u8, value: f64) []const u8 {
     return written;
 }
 
-// ---- Single-byte decoder functions ----
-
-/// Bits 7 and 8 (top 2 bits): (input & 0b11) - 1, using byte arithmetic
-pub fn getBit7and8(input: u8, buf: []u8) []const u8 {
-    const val: u8 = (input & 0b11) -% 1;
-    return fmtInt(buf, @as(i32, val));
+/// Format a float with 1 decimal place into a fixed buffer.
+fn fmtFloat1(buf: []u8, value: f64) []const u8 {
+    const written = std.fmt.bufPrint(buf, "{d:.1}", .{value}) catch unreachable;
+    return written;
 }
 
-/// Bits 3, 4, 5: ((input >> 3) & 0b111) - 1, using byte arithmetic
+// ---- Single-byte decoder functions ----
+
+/// Bits 7 and 8 (top 2 bits): (input & 0b11) - 1, so an empty field is -1
+pub fn getBit7and8(input: u8, buf: []u8) []const u8 {
+    return fmtInt(buf, @as(i32, (input & 0b11)) - 1);
+}
+
+/// Bits 3, 4, 5: ((input >> 3) & 0b111) - 1, so an empty field is -1
 pub fn getBit3and4and5(input: u8, buf: []u8) []const u8 {
-    const val: u8 = ((input >> 3) & 0b111) -% 1;
-    return fmtInt(buf, @as(i32, val));
+    return fmtInt(buf, @as(i32, ((input >> 3) & 0b111)) - 1);
 }
 
 /// (int(input) - 1) * 10
@@ -51,22 +56,20 @@ pub fn getIntMinus128(input: u8, buf: []u8) []const u8 {
     return fmtInt(buf, val);
 }
 
-/// (int(input) - 1) / 5, formatted as %.2f
+/// (int(input) - 1) / 5, formatted as %.1f
 pub fn getIntMinus1Div5(input: u8, buf: []u8) []const u8 {
     const val: f64 = @as(f64, @as(i32, input) - 1) / 5.0;
-    return fmtFloat2(buf, val);
+    return fmtFloat1(buf, val);
 }
 
-/// (input & 0b111) - 1, using byte arithmetic
+/// (input & 0b111) - 1, so an empty field is -1
 pub fn getRight3bits(input: u8, buf: []u8) []const u8 {
-    const val: u8 = (input & 0b111) -% 1;
-    return fmtInt(buf, @as(i32, val));
+    return fmtInt(buf, @as(i32, (input & 0b111)) - 1);
 }
 
-/// (input >> 6) - 1, using byte arithmetic
+/// (input >> 6) - 1, so an empty field is -1
 pub fn getBit1and2(input: u8, buf: []u8) []const u8 {
-    const val: u8 = (input >> 6) -% 1;
-    return fmtInt(buf, @as(i32, val));
+    return fmtInt(buf, @as(i32, (input >> 6)) - 1);
 }
 
 /// Operating mode decode from lower 6 bits
@@ -102,16 +105,14 @@ pub fn getPower(input: u8, buf: []u8) []const u8 {
     return fmtInt(buf, val);
 }
 
-/// Bits 3 and 4: ((input >> 4) & 0b11) - 1, using byte arithmetic
+/// Bits 3 and 4: ((input >> 4) & 0b11) - 1, so an empty field is -1
 pub fn getBit3and4(input: u8, buf: []u8) []const u8 {
-    const val: u8 = ((input >> 4) & 0b11) -% 1;
-    return fmtInt(buf, @as(i32, val));
+    return fmtInt(buf, @as(i32, ((input >> 4) & 0b11)) - 1);
 }
 
-/// Bits 5 and 6: ((input >> 2) & 0b11) - 1, using byte arithmetic
+/// Bits 5 and 6: ((input >> 2) & 0b11) - 1, so an empty field is -1
 pub fn getBit5and6(input: u8, buf: []u8) []const u8 {
-    const val: u8 = ((input >> 2) & 0b11) -% 1;
-    return fmtInt(buf, @as(i32, val));
+    return fmtInt(buf, @as(i32, ((input >> 2) & 0b11)) - 1);
 }
 
 /// Unknown function always returns "-1"
@@ -129,6 +130,35 @@ pub fn getPumpFlow(data: []const u8, buf: []u8) []const u8 {
     const flow2: f64 = (@as(f64, @floatFromInt(data[169])) - 1.0) / 256.0;
     const pump_flow = flow1 + flow2;
     return fmtFloat2(buf, pump_flow);
+}
+
+/// Model code: TOP92. Bytes 129-138 as spaced upper-case hex, "62 D2 0B ...".
+pub fn getModel(data: []const u8, buf: []u8) []const u8 {
+    const digits = "0123456789ABCDEF";
+    var len: usize = 0;
+    for (data[129..139], 0..) |b, i| {
+        if (i > 0) {
+            buf[len] = ' ';
+            len += 1;
+        }
+        buf[len] = digits[b >> 4];
+        buf[len + 1] = digits[b & 0x0F];
+        len += 2;
+    }
+    return buf[0..len];
+}
+
+/// Appends the fraction the pump keeps in a 3-bit field next to a whole-degree
+/// temperature (TOP5, TOP6): 1 = .00, 2 = .25, 3 = .50, 4 = .75. As in HeishaMon,
+/// .00 and unknown values add nothing. `whole` must not point into `buf`.
+pub fn withQuarterFraction(whole: []const u8, field: u3, buf: []u8) []const u8 {
+    const fraction: []const u8 = switch (field) {
+        2 => ".25",
+        3 => ".50",
+        4 => ".75",
+        else => "",
+    };
+    return std.fmt.bufPrint(buf, "{s}{s}", .{ whole, fraction }) catch unreachable;
 }
 
 /// Error info: TOP44. Uses data[113] and data[114].

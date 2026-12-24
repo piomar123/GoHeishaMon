@@ -355,10 +355,21 @@ Each entry has:
 | Rationale | A discovery document nobody listens to makes `HAAutoDiscover` do nothing for a default Home Assistant installation. Home Assistant's discovery prefix is `homeassistant/`, and its `<node_id>/<object_id>` levels accept only `[A-Za-z0-9_-]`. The topic base keeps entities of several pumps apart; the `TEST-` prefix is a leftover that would show up in every entity name. Compatibility with the Go collector's layout was judged not worth keeping, because it never worked with a default installation. The cost: entities registered under the old unique ids appear as new ones. |
 | Test | `discovery.test.every entity name is already a valid object id`, `discovery.test.node id and object id are sanitized, the rest of the topic is not`, `discovery.test.a maximum-length topic base fits the buffers, one byte short does not`, `discovery.test.extra sensors are discovered beside the others, publishing under /extra`, `discovery_test` topic and payload tests and the differential tests against `testdata/ha_discovery.json` (Go's fixture, adapted for exactly this divergence), `daemon_test.test.the extra block sensors are announced with the right topics`, `daemon_test.test.a topic base too long for the session skips discovery documents instead of stalling`, integration scenarios `plain` and `extra` |
 
+### CE-035: TOP0-TOP94 decode like HeishaMon where the Go collector did not
+
+| Field | Value |
+| --- | --- |
+| Category | Correctness |
+| Go behavior | Several values differ from [HeishaMon](https://github.com/Egyras/HeishaMon), whose topics these are: a 2- or 3-bit field that is 0 (not reported) wraps to `255`; TOP5 and TOP6 drop the quarter degrees; TOP64 and TOP67 have two decimals; TOP66 `Low_Pressure` is the raw byte minus one; the outside temperatures of three curves are swapped (TOP74/75, TOP84/85, TOP88/89 publish the low point as high and the other way round); TOP92 `Heat_Pump_Model` is always `-1`. |
+| Zig behavior | HeishaMon's: an empty field is `-1`; TOP5 and TOP6 append `.25`, `.50` or `.75` from byte 118 (bits 0-2 and 3-5; no suffix for a whole degree); TOP64 and TOP67 have one decimal; TOP66 is (byte - 1) * 50; the outside high and low temperatures read each other's byte, as TOP31/32 always did; TOP92 is bytes 129-138 as hex, `62 D2 0B 47 54 42 D2 0B 72 66`. |
+| Rationale | The swapped curve points and the missing model code are wrong for every user, and `255` is a value no dashboard written for HeishaMon expects. The Go fixtures still pin Go's behavior, so the Zig decoder and topic tests use their own under `testdata/heishamon/`. The cost: an automation that compares with `255`, or with a whole-degree inlet or outlet temperature as text, has to change. |
+| Test | `decoder_test.test.all single-byte decoders from fixture`, `decoder_test.test.an empty bit field is -1, not 255`, `decoder_test.test.the quarter-degree field adds .25, .50 or .75 and nothing otherwise`, `topic_test.test.every value of the captured packet matches the Go build`, `topic_test.test.values that used to differ from HeishaMon` |
+
 ## Valid input parity
 
-No deviations are permitted on valid inputs. The differential tests load all fixture
-vectors and verify byte-exact, string-exact parity:
+No deviations are permitted on valid inputs, other than the decoding corrections of
+CE-035. The differential tests load all fixture vectors and verify byte-exact,
+string-exact parity:
 - 3,584 decoder assertions (14 functions × 256 inputs)
 - 36 command encoding vectors
 - 95 topic table entries (metadata + full packet decode)

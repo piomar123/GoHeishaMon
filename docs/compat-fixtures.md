@@ -21,8 +21,16 @@ testdata/
 ├── serial_frames.json         # Valid/invalid 203-byte frames with checksum validation
 ├── checksum_vectors.json      # calcChecksum() results for representative inputs
 ├── checksum_roundtrip.json    # calcChecksum + isValidReceiveChecksum consistency
-└── header_checks.json         # Header validation (0x71, length, 0x01, 0x10/0x50)
+├── header_checks.json         # Header validation (0x71, length, 0x01, 0x10/0x50)
+└── heishamon/                 # What the Zig decoders are tested against (CE-035)
+    ├── decoders.json          # Every single-byte decoder × 256 inputs
+    ├── topic_table.json       # Topic definition table
+    └── packet.json            # A captured packet and the value of every topic in it
 ```
+
+`heishamon/` holds HeishaMon's decoding, in the formats of the files above. It was
+generated from a Go build with those corrections, not from the Go code in `src/`, so
+`UPDATE_FIXTURES` doesn't touch it.
 
 ## Regeneration
 

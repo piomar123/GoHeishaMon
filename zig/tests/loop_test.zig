@@ -991,7 +991,7 @@ test "the real J-series frame decodes and the pump is never asked for the extra 
     for (0..21) |i| try testing.expectEqualStrings(&commands.PERIODIC_QUERY, h.port.nthFrame(i)[0..110]);
     // Go's main topics, decoded from the real bytes; nothing under /extra.
     try testing.expectEqualStrings("0", h.lastOn("panasonic_heat_pump/main/Heat_Power_Production").?.valueStr());
-    try testing.expectEqualStrings("23", h.lastOn("panasonic_heat_pump/main/Main_Outlet_Temp").?.valueStr());
+    try testing.expectEqualStrings("23.50", h.lastOn("panasonic_heat_pump/main/Main_Outlet_Temp").?.valueStr());
     try testing.expectEqualStrings("0", h.lastOn("panasonic_heat_pump/main/DHW_Power_Consumption").?.valueStr());
     for (0..h.msg_len) |i| {
         try testing.expect(std.mem.indexOf(u8, h.msgs[i].topicStr(), "/extra/") == null);
@@ -1144,7 +1144,7 @@ test "a pump that advertises the block but never answers it keeps its main topic
         if (std.mem.eql(u8, m.topicStr(), STATUS_TOPIC) and std.mem.eql(u8, m.valueStr(), "offline")) offline += 1;
     }
     try testing.expectEqual(@as(usize, 1), offline);
-    try testing.expectEqualStrings("23", h.lastOn("panasonic_heat_pump/main/Main_Outlet_Temp").?.valueStr());
+    try testing.expectEqualStrings("23.50", h.lastOn("panasonic_heat_pump/main/Main_Outlet_Temp").?.valueStr());
     for (0..h.msg_len) |i| {
         try testing.expect(std.mem.indexOf(u8, h.msgs[i].topicStr(), "/extra/") == null);
     }

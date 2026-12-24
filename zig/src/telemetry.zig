@@ -18,14 +18,14 @@
 ///
 /// The cache is bounded and never allocates: 95 slots, each holding the last
 /// published string. Unknown or overlong decoder output is not possible (the
-/// decoders in `decoders.zig` produce at most 8 bytes), and the tests assert it.
+/// decoders in `decoders.zig` produce at most 29 bytes), and the tests assert it.
 
 const std = @import("std");
 const frame = @import("frame.zig");
 const topics = @import("topics.zig");
 
 /// Room for any decoder output plus a terminator-sized margin.
-pub const MAX_VALUE_LEN: usize = 16;
+pub const MAX_VALUE_LEN: usize = 32;
 /// `Mqtt_topic_base` is up to 255 bytes and the longest topic name is under 40.
 pub const MAX_TOPIC_LEN: usize = 512;
 
@@ -374,8 +374,7 @@ test "a changed byte republishes only the topics that read it" {
     const n = cache.decode(&b, .{}, rec.sink());
     try testing.expectEqual(@as(usize, 1), n);
     try testing.expectEqualStrings("panasonic_heat_pump/Heatpump_State", rec.topic(0));
-    // getBit7and8 is (input & 3) - 1 in Go's byte arithmetic: it wraps, so an
-    // all-zero frame reads 255 and 0b11 reads 2.
+    // getBit7and8 is (input & 3) - 1: an all-zero frame reads -1 and 0b11 reads 2.
     try testing.expectEqualStrings("2", rec.value(0));
     try testing.expectEqualStrings("2", cache.value(0));
 }
@@ -408,8 +407,8 @@ test "aquarea2mqtt compatibility adds upper-cased state topics" {
     try testing.expectEqual(2 * topics.NUMBER_OF_TOPICS, rec.len);
     try testing.expectEqualStrings("panasonic_heat_pump/main/Heatpump_State", rec.topic(0));
     try testing.expectEqualStrings("aquarea/state/HP1/RunningStatus", rec.topic(1));
-    try testing.expectEqualStrings("255", rec.value(0));
-    try testing.expectEqualStrings("255", rec.value(1));
+    try testing.expectEqualStrings("-1", rec.value(0));
+    try testing.expectEqualStrings("-1", rec.value(1));
     // TOP1 (Pump_Flow) follows, and keeps its own compatibility name.
     try testing.expectEqualStrings("panasonic_heat_pump/main/Pump_Flow", rec.topic(2));
     try testing.expectEqualStrings("aquarea/state/HP1/WaterFlow", rec.topic(3));
@@ -435,7 +434,7 @@ test "compatibility values are upper-cased and trimmed" {
     // A named compatibility topic is upper-cased the same way.
     const flow = rec.find("aquarea/state/x/RunningStatus");
     try testing.expect(flow != null);
-    try testing.expectEqualStrings("255", rec.value(flow.?));
+    try testing.expectEqualStrings("-1", rec.value(flow.?));
 }
 
 test "a refusing sink stops the diff and the cache keeps the old value" {
@@ -488,10 +487,9 @@ test "no decoder overflows the value buffer" {
         _ = cache.decode(&data, .{ .a2m = true }, rec.sink());
         for (0..rec.len) |i| longest = @max(longest, rec.value(i).len);
     }
-    // The widest value in the table is "No error"; the buffer has headroom for
-    // a future decoder without becoming a truncation risk.
-    try testing.expect(longest <= 8);
-    try testing.expect(longest >= 6);
+    // The widest value in the table is TOP92's model code, ten bytes as "XX " pairs
+    // without the last space; the buffer has headroom for it.
+    try testing.expectEqual(@as(usize, 29), longest);
 }
 
 /// HeishaMon's documented extra block (ProtocolByteDecrypt-extra.md): 815 W heat

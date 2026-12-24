@@ -1,5 +1,6 @@
 /// Differential tests for decoder functions.
-/// Loads testdata/decoders.json and testdata/multi_byte_decoders.json.
+/// Loads testdata/heishamon/decoders.json (HeishaMon's decoding, CE-035) and
+/// testdata/multi_byte_decoders.json.
 
 const std = @import("std");
 const protocol = @import("protocol");
@@ -7,7 +8,7 @@ const dec = protocol.decoders;
 const fixture_reader = @import("fixture_reader.zig");
 
 test "all single-byte decoders from fixture" {
-    const content = try fixture_reader.readFixture(std.testing.allocator, "testdata/decoders.json");
+    const content = try fixture_reader.readFixture(std.testing.allocator, "testdata/heishamon/decoders.json");
     defer std.testing.allocator.free(content);
 
     var parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, content, .{});
@@ -90,5 +91,23 @@ test "multi-byte decoders from fixture" {
             std.debug.print("FAIL: multi-byte '{s}': expected '{s}', got '{s}'\n", .{ name, expected_output, got });
             return err;
         };
+    }
+}
+
+test "an empty bit field is -1, not 255" {
+    var buf: [32]u8 = undefined;
+    try std.testing.expectEqualStrings("-1", dec.getBit1and2(0, &buf));
+    try std.testing.expectEqualStrings("-1", dec.getBit3and4(0, &buf));
+    try std.testing.expectEqualStrings("-1", dec.getBit5and6(0, &buf));
+    try std.testing.expectEqualStrings("-1", dec.getBit7and8(0, &buf));
+    try std.testing.expectEqualStrings("-1", dec.getBit3and4and5(0, &buf));
+    try std.testing.expectEqualStrings("-1", dec.getRight3bits(0, &buf));
+}
+
+test "the quarter-degree field adds .25, .50 or .75 and nothing otherwise" {
+    var buf: [32]u8 = undefined;
+    const want = [8][]const u8{ "-3", "-3", "-3.25", "-3.50", "-3.75", "-3", "-3", "-3" };
+    for (want, 0..) |w, field| {
+        try std.testing.expectEqualStrings(w, dec.withQuarterFraction("-3", @intCast(field), &buf));
     }
 }

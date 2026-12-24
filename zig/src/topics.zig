@@ -5,11 +5,13 @@
 ///
 /// Special cases handled in decodeTopic():
 /// - TOP1 (Pump_Flow): multi-byte getPumpFlow using data[169..170]
+/// - TOP5/TOP6 (Main_Inlet_Temp, Main_Outlet_Temp): quarter degrees from data[118]
 /// - TOP11 (Operations_Hours): big-endian uint16 from data[182..183]
 /// - TOP12 (Operations_Counter): big-endian uint16 from data[179..180]
 /// - TOP44 (Error): getErrorInfo using data[113..114]
 /// - TOP90 (Room_Heater_Operations_Hours): big-endian uint16 from data[185..186]
 /// - TOP91 (DHW_Heater_Operations_Hours): big-endian uint16 from data[188..189]
+/// - TOP92 (Heat_Pump_Model): getModel using data[129..138]
 
 const std = @import("std");
 const dec = @import("decoders.zig");
@@ -162,7 +164,7 @@ pub const AllTopics: [NUMBER_OF_TOPICS]TopicData = .{
     // TOP65
     .{ .index = 65, .topic_name = "Pump_Speed", .topic_bit = 171, .topic_function = "getIntMinus1Times50", .topic_unit = "RotationsPerMin", .topic_a2m = "PumpSpeed", .topic_type = "", .topic_display_unit = "R/mini", .topic_value_template = "" },
     // TOP66
-    .{ .index = 66, .topic_name = "Low_Pressure", .topic_bit = 164, .topic_function = "getIntMinus1", .topic_unit = "Pressure", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Kgf/cm2", .topic_value_template = "" },
+    .{ .index = 66, .topic_name = "Low_Pressure", .topic_bit = 164, .topic_function = "getIntMinus1Times50", .topic_unit = "Pressure", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Kgf/cm2", .topic_value_template = "" },
     // TOP67
     .{ .index = 67, .topic_name = "Compressor_Current", .topic_bit = 165, .topic_function = "getIntMinus1Div5", .topic_unit = "Ampere", .topic_a2m = "", .topic_type = "", .topic_display_unit = "A", .topic_value_template = "" },
     // TOP68
@@ -178,9 +180,9 @@ pub const AllTopics: [NUMBER_OF_TOPICS]TopicData = .{
     // TOP73
     .{ .index = 73, .topic_name = "Z1_Cool_Curve_Target_Low_Temp", .topic_bit = 87, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP74
-    .{ .index = 74, .topic_name = "Z1_Cool_Curve_Outside_High_Temp", .topic_bit = 88, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    .{ .index = 74, .topic_name = "Z1_Cool_Curve_Outside_High_Temp", .topic_bit = 89, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP75
-    .{ .index = 75, .topic_name = "Z1_Cool_Curve_Outside_Low_Temp", .topic_bit = 89, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    .{ .index = 75, .topic_name = "Z1_Cool_Curve_Outside_Low_Temp", .topic_bit = 88, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP76
     .{ .index = 76, .topic_name = "Heating_Mode", .topic_bit = 28, .topic_function = "getBit7and8", .topic_unit = "HeatCoolModeDesc", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
     // TOP77
@@ -198,23 +200,23 @@ pub const AllTopics: [NUMBER_OF_TOPICS]TopicData = .{
     // TOP83
     .{ .index = 83, .topic_name = "Z2_Heat_Curve_Target_Low_Temp", .topic_bit = 80, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP84
-    .{ .index = 84, .topic_name = "Z2_Heat_Curve_Outside_High_Temp", .topic_bit = 81, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    .{ .index = 84, .topic_name = "Z2_Heat_Curve_Outside_High_Temp", .topic_bit = 82, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP85
-    .{ .index = 85, .topic_name = "Z2_Heat_Curve_Outside_Low_Temp", .topic_bit = 82, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    .{ .index = 85, .topic_name = "Z2_Heat_Curve_Outside_Low_Temp", .topic_bit = 81, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP86
     .{ .index = 86, .topic_name = "Z2_Cool_Curve_Target_High_Temp", .topic_bit = 90, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP87
     .{ .index = 87, .topic_name = "Z2_Cool_Curve_Target_Low_Temp", .topic_bit = 91, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP88
-    .{ .index = 88, .topic_name = "Z2_Cool_Curve_Outside_High_Temp", .topic_bit = 92, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    .{ .index = 88, .topic_name = "Z2_Cool_Curve_Outside_High_Temp", .topic_bit = 93, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP89
-    .{ .index = 89, .topic_name = "Z2_Cool_Curve_Outside_Low_Temp", .topic_bit = 93, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
+    .{ .index = 89, .topic_name = "Z2_Cool_Curve_Outside_Low_Temp", .topic_bit = 92, .topic_function = "getIntMinus128", .topic_unit = "Celsius", .topic_a2m = "", .topic_type = "", .topic_display_unit = "°C", .topic_value_template = "" },
     // TOP90
     .{ .index = 90, .topic_name = "Room_Heater_Operations_Hours", .topic_bit = 0, .topic_function = "unknown", .topic_unit = "Hours", .topic_a2m = "", .topic_type = "", .topic_display_unit = "h", .topic_value_template = "" },
     // TOP91
     .{ .index = 91, .topic_name = "DHW_Heater_Operations_Hours", .topic_bit = 0, .topic_function = "unknown", .topic_unit = "Hours", .topic_a2m = "", .topic_type = "", .topic_display_unit = "h", .topic_value_template = "" },
     // TOP92
-    .{ .index = 92, .topic_name = "Heat_Pump_Model", .topic_bit = 132, .topic_function = "unknown", .topic_unit = "Model", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Model", .topic_value_template = "" },
+    .{ .index = 92, .topic_name = "Heat_Pump_Model", .topic_bit = 0, .topic_function = "unknown", .topic_unit = "Model", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Model", .topic_value_template = "" },
     // TOP93
     .{ .index = 93, .topic_name = "Pump_Duty", .topic_bit = 172, .topic_function = "getIntMinus1", .topic_unit = "Duty", .topic_a2m = "", .topic_type = "", .topic_display_unit = "Duty", .topic_value_template = "" },
     // TOP94
@@ -226,6 +228,12 @@ pub const AllTopics: [NUMBER_OF_TOPICS]TopicData = .{
 pub fn decodeTopic(topic: *const TopicData, data: []const u8, out_buf: []u8) []const u8 {
     switch (topic.index) {
         1 => return dec.getPumpFlow(data, out_buf),
+        5, 6 => {
+            var whole_buf: [8]u8 = undefined;
+            const whole = dec.getIntMinus128(data[topic.topic_bit], &whole_buf);
+            const field = if (topic.index == 5) data[118] & 0b111 else (data[118] >> 3) & 0b111;
+            return dec.withQuarterFraction(whole, @intCast(field), out_buf);
+        },
         11 => {
             // Big-endian uint16 from data[182..183] minus 1
             const val = (@as(i32, data[183]) << 8 | @as(i32, data[182])) - 1;
@@ -239,6 +247,7 @@ pub fn decodeTopic(topic: *const TopicData, data: []const u8, out_buf: []u8) []c
             return written;
         },
         44 => return dec.getErrorInfo(data, out_buf),
+        92 => return dec.getModel(data, out_buf),
         90 => {
             // Big-endian uint16 from data[185..186] minus 1
             const val = (@as(i32, data[186]) << 8 | @as(i32, data[185])) - 1;
