@@ -425,10 +425,20 @@ Each entry has:
 | Rationale | The collector has no heap, so the receive buffer has a fixed size. No valid command comes near the limit. |
 | Test | `mqtt_test.test.an oversized message is skipped and acknowledged, and the session goes on`, `mqtt_test.test.a burst of qos 2 messages is delivered whole`, `daemon_test.test.a message over the limit is refused in the log, and the session stays up`, integration scenario `aquarea` |
 
+### CE-042: The room temperature has half degrees
+
+| Field | Value |
+| --- | --- |
+| Category | Correctness |
+| Go behavior | TOP33 `Room_Thermostat_Temp` and TOP57 `Z2_Temp` are whole degrees, rounded down. So are HeishaMon's. |
+| Zig behavior | Both append `.25`, `.50` or `.75` from byte 119 bits 3-5, coded like byte 118 for TOP5 and TOP6, when zone 2 is regulated by the remote's sensor (byte 22 high digit 3) and bytes 140 and 156 are equal. Such a value is published only when two frames in a row have it. Otherwise nothing changes. |
+| Rationale | The heat pump regulates zone 2 on the finer value: with the setpoint at 25 it lowers the water target at 25.5 but not at 25. Found by recording frames from one J series pump, where only `.00` and `.50` occur. The two bytes never differed there, so which one the fraction belongs to is unknown; with another zone 2 sensor it is not used. The whole degree can change one frame before the fraction, which would publish a false value for a second. The cost: a new value is one `ReadInterval` later, and an automation that compares the whole degree as text has to change. |
+| Test | `topic_test.test.the room temperature has a fraction only when zone 2 uses the remote's sensor`, `telemetry.test.a room temperature with a fraction waits for two equal frames`, `telemetry.test.without a fraction a zone 2 temperature is published at once`, `telemetry.test.a reset does not let a one-frame room reading through`, `telemetry.test.a frame the sink cut short still counts as the previous room reading` |
+
 ## Valid input parity
 
 No deviations are permitted on valid inputs, other than the decoding corrections of
-CE-035. The differential tests load all fixture vectors and verify byte-exact,
+CE-035 and CE-042. The differential tests load all fixture vectors and verify byte-exact,
 string-exact parity:
 - 4,864 decoder assertions (19 functions × 256 inputs)
 - 36 command encoding vectors

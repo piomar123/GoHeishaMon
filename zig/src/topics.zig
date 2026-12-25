@@ -8,6 +8,7 @@
 /// - TOP5/TOP6 (Main_Inlet_Temp, Main_Outlet_Temp): quarter degrees from data[118]
 /// - TOP11 (Operations_Hours): big-endian uint16 from data[182..183]
 /// - TOP12 (Operations_Counter): big-endian uint16 from data[179..180]
+/// - TOP33/TOP57 (Room_Thermostat_Temp, Z2_Temp): the same fraction from data[119], see hasRoomFraction
 /// - TOP44 (Error): getErrorInfo using data[113..114]
 /// - TOP90 (Room_Heater_Operations_Hours): big-endian uint16 from data[185..186]
 /// - TOP91 (DHW_Heater_Operations_Hours): big-endian uint16 from data[188..189]
@@ -321,6 +322,14 @@ pub const AllTopics: [NUMBER_OF_TOPICS]TopicData = .{
     .{ .index = 143, .topic_name = "DHW_Sensor_Selection", .topic_bit = 11, .topic_function = "getBit7and8", .topic_unit = "DHWSensorType", .topic_a2m = "", .topic_type = "", .topic_display_unit = "", .topic_value_template = "" },
 };
 
+/// Whether data[119] bits 3-5 hold the fraction of both room temperatures: the remote's
+/// sensor (data[156], TOP33) and zone 2 (data[140], TOP57). That is known only for zone 2
+/// regulated by the remote (sensor setting 3, internal thermostat), where the heat pump
+/// copies one reading to both bytes (CE-042).
+pub fn hasRoomFraction(data: []const u8) bool {
+    return data[22] >> 4 == 3 and data[140] == data[156];
+}
+
 /// Decode a single topic from the 203-byte data frame.
 /// Returns the decoded value string written into `out_buf`.
 pub fn decodeTopic(topic: *const TopicData, data: []const u8, out_buf: []u8) []const u8 {
@@ -330,6 +339,12 @@ pub fn decodeTopic(topic: *const TopicData, data: []const u8, out_buf: []u8) []c
             var whole_buf: [8]u8 = undefined;
             const whole = dec.getIntMinus128(data[topic.topic_bit], &whole_buf);
             const field = if (topic.index == 5) data[118] & 0b111 else (data[118] >> 3) & 0b111;
+            return dec.withQuarterFraction(whole, @intCast(field), out_buf);
+        },
+        33, 57 => {
+            var whole_buf: [8]u8 = undefined;
+            const whole = dec.getIntMinus128(data[topic.topic_bit], &whole_buf);
+            const field = if (hasRoomFraction(data)) (data[119] >> 3) & 0b111 else 0;
             return dec.withQuarterFraction(whole, @intCast(field), out_buf);
         },
         11 => {

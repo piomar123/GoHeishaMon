@@ -169,7 +169,7 @@
     {
       "index": 33,
       "name": "Room_Thermostat_Temp",
-      "value": "23"
+      "value": "23.50"
     },
     {
       "index": 34,
@@ -289,7 +289,7 @@
     {
       "index": 57,
       "name": "Z2_Temp",
-      "value": "23"
+      "value": "23.50"
     },
     {
       "index": 58,

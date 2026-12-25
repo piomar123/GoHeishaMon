@@ -13,6 +13,10 @@
 ///   Aquarea2mqtt topic layout, upper-cased and trimmed, in addition to the
 ///   native topic.
 ///
+/// - A room temperature with a fraction (TOP33, TOP57) is reported only when two
+///   frames in a row have it: the whole degree can change one frame before the
+///   fraction, 24.50 -> 25.50 -> 25 (CE-042).
+///
 /// The extra data block (`0x21`, HeishaMon's XTOP0..XTOP5) has six slots of its
 /// own next to those, published under `<root>/extra/<Name>` (CE-033).
 ///
@@ -116,6 +120,9 @@ pub const Cache = struct {
     /// The packets last published raw, one per `raw_topic.Kind`.
     raw_packets: [2][frame.DATA_MESSAGE_LENGTH]u8 = undefined,
     raw_known: [2]bool = .{ false, false },
+    /// The room reading of the previous frame, see `roomSettled`. `reset` keeps it: it
+    /// says what the pump sent, not what was published.
+    last_room: ?[2]u8 = null,
     /// Topic values handed to the sink.
     published: u64 = 0,
     /// Values the sink refused; they are retried with the next frame.
@@ -138,6 +145,15 @@ pub const Cache = struct {
         return self.lens[index] != 0;
     }
 
+    /// Whether the room temperatures of this frame may be published. Called once per
+    /// frame, before the topics: a refusing sink ends that loop early.
+    fn roomSettled(self: *Cache, data: []const u8) bool {
+        const now = [2]u8{ data[156], (data[119] >> 3) & 0b111 };
+        const same = if (self.last_room) |last| std.mem.eql(u8, &last, &now) else false;
+        self.last_room = now;
+        return same or !topics.hasRoomFraction(data);
+    }
+
     /// Decodes `data` (a 203-byte data frame) and emits every changed topic.
     /// Returns how many values changed. Stops early when the sink refuses:
     /// a refused message means the consumer is full, and pushing the rest of
@@ -149,7 +165,10 @@ pub const Cache = struct {
         var topic: [MAX_TOPIC_LEN]u8 = undefined;
         var changed: usize = 0;
 
+        const room_settled = self.roomSettled(data);
+
         for (topics.AllTopics, 0..) |t, i| {
+            if (!room_settled and (t.index == 33 or t.index == 57)) continue;
             const val = topics.decodeTopic(&t, data, &scratch);
             if (val.len > MAX_VALUE_LEN) continue; // cannot happen; keeps the copy safe
             if (self.lens[i] == val.len and std.mem.eql(u8, self.values[i][0..val.len], val)) continue;
@@ -730,4 +749,77 @@ test "raw: nothing is published unless PublishRaw is set" {
     const data = frameOf(1);
     try testing.expect(cache.emitRaw(.main, &data, .{ .topic_base = "hp" }, out.sink()));
     try testing.expectEqual(@as(usize, 0), out.count);
+}
+
+/// A frame with the given zone 2 sensor setting, room reading and fraction field.
+fn roomFrame(sensor: u8, room: u8, z2: u8, field: u8) [frame.DATA_MESSAGE_LENGTH]u8 {
+    var data = frameOf(0);
+    data[22] = sensor << 4;
+    data[156] = room + 128;
+    data[140] = z2 + 128;
+    data[119] = field << 3;
+    return data;
+}
+
+/// Feeds the frames and checks what was published on one topic, in order.
+fn expectPublished(name: []const u8, frames: []const [frame.DATA_MESSAGE_LENGTH]u8, want: []const []const u8) !void {
+    var cache = Cache{};
+    var n: usize = 0;
+    for (frames) |f| {
+        var rec = Recorder{};
+        _ = cache.decode(&f, .{ .topic_base = "hp" }, rec.sink());
+        if (rec.find(name)) |i| {
+            try testing.expect(n < want.len);
+            try testing.expectEqualStrings(want[n], rec.value(i));
+            n += 1;
+        }
+    }
+    try testing.expectEqual(want.len, n);
+}
+
+test "a room temperature with a fraction waits for two equal frames" {
+    const f = struct {
+        fn at(room: u8, field: u8) [frame.DATA_MESSAGE_LENGTH]u8 {
+            return roomFrame(3, room, room, field);
+        }
+    }.at;
+    for ([_][]const u8{ "hp/Room_Thermostat_Temp", "hp/Z2_Temp" }) |name| {
+        try expectPublished(name, &.{f(25, 1)}, &.{});
+        try expectPublished(name, &.{ f(25, 1), f(25, 1), f(25, 1) }, &.{"25"});
+        // The whole degree can change one frame before the fraction.
+        try expectPublished(name, &.{ f(24, 3), f(24, 3), f(25, 3), f(25, 1), f(25, 1) }, &.{ "24.50", "25" });
+        try expectPublished(name, &.{ f(25, 1), f(25, 1), f(24, 1), f(24, 3), f(24, 3) }, &.{ "25", "24.50" });
+        try expectPublished(name, &.{ f(25, 1), f(25, 1), f(25, 3), f(25, 1), f(25, 1) }, &.{"25"});
+    }
+}
+
+test "without a fraction a zone 2 temperature is published at once" {
+    try expectPublished("hp/Z2_Temp", &.{ roomFrame(1, 25, 31, 3), roomFrame(1, 25, 32, 3) }, &.{ "31", "32" });
+}
+
+test "a reset does not let a one-frame room reading through" {
+    var cache = Cache{};
+    var rec = Recorder{};
+    const old = roomFrame(3, 24, 24, 3);
+    _ = cache.decode(&old, .{ .topic_base = "hp" }, rec.sink());
+    _ = cache.decode(&old, .{ .topic_base = "hp" }, rec.sink());
+    try testing.expectEqualStrings("24.50", cache.value(33));
+    cache.reset();
+    rec.len = 0;
+    _ = cache.decode(&roomFrame(3, 25, 25, 3), .{ .topic_base = "hp" }, rec.sink());
+    try testing.expect(!cache.known(33));
+    _ = cache.decode(&roomFrame(3, 25, 25, 1), .{ .topic_base = "hp" }, rec.sink());
+    _ = cache.decode(&roomFrame(3, 25, 25, 1), .{ .topic_base = "hp" }, rec.sink());
+    try testing.expectEqualStrings("25", cache.value(33));
+}
+
+test "a frame the sink cut short still counts as the previous room reading" {
+    var cache = Cache{};
+    var rec = Recorder{ .accept = 0 };
+    const a = roomFrame(3, 24, 24, 3);
+    _ = cache.decode(&a, .{ .topic_base = "hp" }, rec.sink());
+    rec.accept = std.math.maxInt(usize);
+    _ = cache.decode(&a, .{ .topic_base = "hp" }, rec.sink());
+    try testing.expectEqualStrings("24.50", cache.value(33));
+    try testing.expectEqualStrings("24.50", cache.value(57));
 }

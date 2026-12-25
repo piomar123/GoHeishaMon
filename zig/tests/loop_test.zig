@@ -672,7 +672,8 @@ test "a full command queue rejects the newest command and says so" {
 
 test "telemetry changes publish once, identical frames are silent" {
     var h = try harnessFor(.{ .poll_ms = 1_000 });
-    const f = dataFrame(0x30);
+    // Not 0x3?: byte 22 would say zone 2 uses the remote, whose readings wait (CE-042).
+    const f = dataFrame(0x20);
     h.port.feed(&f);
     _ = h.lp.step();
     try testing.expectEqual(@as(u64, 1), h.lp.stats.data_frames);

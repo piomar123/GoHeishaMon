@@ -133,3 +133,32 @@ test "values that used to differ from HeishaMon" {
         try std.testing.expectEqualStrings(w.value, topics.decodeTopic(&topics.AllTopics[w.index], &packet.data, &buf));
     }
 }
+
+test "the room temperature has a fraction only when zone 2 uses the remote's sensor" {
+    var packet = try Packet.load();
+    defer packet.deinit();
+    const Case = struct { sensor: u8, room: u8, z2: u8, field: u8, want_room: []const u8, want_z2: []const u8 };
+    const cases = [_]Case{
+        .{ .sensor = 3, .room = 25, .z2 = 25, .field = 1, .want_room = "25", .want_z2 = "25" },
+        .{ .sensor = 3, .room = 25, .z2 = 25, .field = 2, .want_room = "25.25", .want_z2 = "25.25" },
+        .{ .sensor = 3, .room = 25, .z2 = 25, .field = 3, .want_room = "25.50", .want_z2 = "25.50" },
+        .{ .sensor = 3, .room = 25, .z2 = 25, .field = 4, .want_room = "25.75", .want_z2 = "25.75" },
+        .{ .sensor = 3, .room = 25, .z2 = 25, .field = 0, .want_room = "25", .want_z2 = "25" },
+        .{ .sensor = 3, .room = 25, .z2 = 25, .field = 7, .want_room = "25", .want_z2 = "25" },
+        // Water temperature, external thermostat, thermistor: equal only by chance.
+        .{ .sensor = 1, .room = 25, .z2 = 25, .field = 3, .want_room = "25", .want_z2 = "25" },
+        .{ .sensor = 2, .room = 25, .z2 = 25, .field = 3, .want_room = "25", .want_z2 = "25" },
+        .{ .sensor = 4, .room = 25, .z2 = 25, .field = 3, .want_room = "25", .want_z2 = "25" },
+        .{ .sensor = 3, .room = 25, .z2 = 31, .field = 3, .want_room = "25", .want_z2 = "31" },
+    };
+    for (cases) |c| {
+        var data = packet.data;
+        data[22] = c.sensor << 4 | (data[22] & 0x0f);
+        data[156] = c.room + 128;
+        data[140] = c.z2 + 128;
+        data[119] = c.field << 3 | (data[119] & 0b1100_0111);
+        var buf: [32]u8 = undefined;
+        try std.testing.expectEqualStrings(c.want_room, topics.decodeTopic(&topics.AllTopics[33], &data, &buf));
+        try std.testing.expectEqualStrings(c.want_z2, topics.decodeTopic(&topics.AllTopics[57], &data, &buf));
+    }
+}
