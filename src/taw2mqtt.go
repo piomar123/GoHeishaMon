@@ -48,6 +48,10 @@ var commandsMu sync.Mutex
 // actData is accessed by the serial reader and refresh goroutine.
 var actData = make([]string, len(AllTopics))
 var actDataMu sync.Mutex
+
+// lastRoomTemp holds the previous packet's value of the topics with a room temperature
+// fraction, see roomTempSettledLocked. Guarded by actDataMu.
+var lastRoomTemp = map[int]string{}
 var config Config
 var serialComms *serial.Comms
 var err error
@@ -1084,7 +1088,7 @@ func getModel(data []byte) string {
 }
 
 // withQuarterFraction appends the .25/.50/.75 fraction HeishaMon stores in a 3-bit field
-// (1 = .00, 2 = .25, 3 = .50, 4 = .75) to a whole-degree temperature. // TOP5, TOP6 //
+// (1 = .00, 2 = .25, 3 = .50, 4 = .75) to a whole-degree temperature. // TOP5, TOP6, TOP33, TOP57 //
 func withQuarterFraction(whole string, field byte) string {
 	switch field {
 	case 2:
@@ -1095,6 +1099,26 @@ func withQuarterFraction(whole string, field byte) string {
 		return whole + ".75"
 	}
 	return whole
+}
+
+// hasRoomFraction reports whether byte 119 bits 3-5 hold the fraction of both room
+// temperatures: the remote's sensor (byte 156, TOP33) and zone 2 (byte 140, TOP57).
+// That is known only for zone 2 regulated by the remote (sensor setting 3, internal
+// thermostat), where the heat pump copies one reading to both bytes.
+func hasRoomFraction(data []byte) bool {
+	return data[22]>>4 == 3 && data[140] == data[156]
+}
+
+// roomTempSettledLocked reports whether a room temperature may be published. The whole
+// degree can change one packet before its fraction (24.50 -> 25.50 -> 25), so a value
+// counts only when two packets in a row have it. It is called while actDataMu is held.
+func roomTempSettledLocked(data []byte, k int, value string) bool {
+	if k != 33 && k != 57 {
+		return true
+	}
+	same := lastRoomTemp[k] == value
+	lastRoomTemp[k] = value
+	return same || !hasRoomFraction(data)
 }
 
 func getPumpFlow(data []byte) string { // TOP1 //
@@ -1167,6 +1191,10 @@ func decodeTopic(data []byte, k int) string {
 		return withQuarterFraction(getIntMinus128(data[v.TopicBit]), data[118]&0b111)
 	case 6:
 		return withQuarterFraction(getIntMinus128(data[v.TopicBit]), (data[118]>>3)&0b111)
+	case 33, 57:
+		if hasRoomFraction(data) {
+			return withQuarterFraction(getIntMinus128(data[v.TopicBit]), (data[119]>>3)&0b111)
+		}
 	}
 	f, ok := topicFunctions[v.TopicFunction]
 	if !ok {
@@ -1188,7 +1216,7 @@ func decode_heatpump_data(data []byte, mclient mqtt.Client) {
 		Topic_Value := decodeTopic(data, k)
 
 		actDataMu.Lock()
-		changed := updatenow || actData[k] != Topic_Value
+		changed := roomTempSettledLocked(data, k, Topic_Value) && (updatenow || actData[k] != Topic_Value)
 		if changed {
 			actData[k] = Topic_Value
 		}

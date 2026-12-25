@@ -13,7 +13,8 @@ import (
 const capturedPacket = "71c801105695e261005a000200000000000000001a16325596955555551900000000000000008080979ca87e7b789900000000000000000000008085158a8585d07b781f7e1f1f79798d8dada36c87ada36c879386718f8a949e8f8a949e858f8a035b79c13d7e7c157b7e000000955555217315a907231aa6000000000000000062d20b475442d20b7266a397a38b9fa3a396a394f8323280a3a4b097a4838087809373011c270000f40b41782e014b793d01c06500843b007b00009b00000a01061301010101020000ff"
 
 // wantTopics holds, per topic number, the name, packet byte and decoder function from
-// Egyras/HeishaMon decode.h, and the value HeishaMon publishes for capturedPacket.
+// Egyras/HeishaMon decode.h, and the value HeishaMon publishes for capturedPacket
+// (TOP33 and TOP57 also have the fraction HeishaMon doesn't decode).
 var wantTopics = []struct {
 	name, value string
 	byte        int
@@ -52,7 +53,7 @@ var wantTopics = []struct {
 	{"Z1_Heat_Curve_Target_Low_Temp", "35", 76, "getIntMinus128"},      // TOP30
 	{"Z1_Heat_Curve_Outside_High_Temp", "7", 78, "getIntMinus128"},     // TOP31
 	{"Z1_Heat_Curve_Outside_Low_Temp", "-20", 77, "getIntMinus128"},    // TOP32
-	{"Room_Thermostat_Temp", "23", 156, "getIntMinus128"},              // TOP33
+	{"Room_Thermostat_Temp", "23.50", 156, "getIntMinus128"},           // TOP33
 	{"Z2_Heat_Request_Temp", "23", 40, "getIntMinus128"},               // TOP34
 	{"Z2_Cool_Request_Temp", "28", 41, "getIntMinus128"},               // TOP35
 	{"Z1_Water_Temp", "35", 145, "getIntMinus128"},                     // TOP36
@@ -76,7 +77,7 @@ var wantTopics = []struct {
 	{"Bypass_Outlet_Temp", "0", 161, "getIntMinus128"},                 // TOP54
 	{"Ipm_Temp", "19", 162, "getIntMinus128"},                          // TOP55
 	{"Z1_Temp", "35", 139, "getIntMinus128"},                           // TOP56
-	{"Z2_Temp", "23", 140, "getIntMinus128"},                           // TOP57
+	{"Z2_Temp", "23.50", 140, "getIntMinus128"},                        // TOP57
 	{"DHW_Heater_State", "1", 9, "getBit5and6"},                        // TOP58
 	{"Room_Heater_State", "1", 9, "getBit7and8"},                       // TOP59
 	{"Internal_Heater_State", "0", 112, "getBit7and8"},                 // TOP60
