@@ -49,13 +49,13 @@ Goals:
   Panasonic `fwupdate uci-load` (S09fw) wipes `/etc/config`, which hides the image's `dropbear`
   and `uhttpd` configs; LuCI works again after `cp /rom/etc/config/uhttpd /etc/config/`.
 
-# What's running on my Aquarea (as of 2026-12-22)
+# What's running on my Aquarea (as of 2026-12-26)
 
 * **Firmware:** lsochanowski-based firmware from
   [wip/lsochanowski](https://github.com/piomar123/GoHeishaMon/tree/wip/lsochanowski)
   (8c1efcf) - the app binary lives in overlayfs (`/usr/bin/GoHeishaMon_MIPSUPX`) instead of ROM,
-  so it can be replaced without reflashing. The overlay is only ~2 MB, so the UPX-packed binary
-  must stay below ~1.8 MB.
+  so it can be replaced without reflashing. The overlay is only ~2 MB: the UPX-packed Go binary had
+  to stay below ~1.8 MB, the Zig one takes about 450 KB of it (JFFS2 compresses it).
 * **Service scripts (overlay):** from
   [feat/lsochanowski/procd-service](https://github.com/piomar123/GoHeishaMon/tree/feat/lsochanowski/procd-service)
   - GoHeishaMon runs as a procd service (`/etc/init.d/goheishamon`, started from rc.local),
@@ -65,23 +65,29 @@ Goals:
   now and then on this kernel (3.14, MIPS 24Kc), as in
   [golang/go#58212](https://github.com/golang/go/issues/58212). `check_buttons.sh` (ddd9db8)
   blinks the bottom LED (1 s on, 1 s off) while packets arrive from the heat pump and lights the
-  middle LED white while GoHeishaMon runs. `wifi-watchdog.sh` (b8e71e7, started from rc.local) keeps
+  middle LED white while GoHeishaMon runs. `wifi-watchdog.sh` (8781b28, started from rc.local) keeps
   syslog without the per-value lines in `/tmp/log/keep.log` and pings the gateway via wlan0 every
   minute: Wi-Fi restart after 5 and 20 failed minutes, reboot after 60 (uptime > 6 h only).
-* **App (overlay, since 2026-12-22):** [deploy/aquarea](https://github.com/piomar123/GoHeishaMon/tree/deploy/aquarea)
+* **App (overlay, since 2026-12-26):** [feat/zig/aquarea](https://github.com/piomar123/GoHeishaMon/tree/feat/zig/aquarea)
+  at 42eba8b - pando85's Zig collector (v2.3.0) with what I used from the Go build added: the
+  `SetCurves` command with the `main/Curves` state topic, raw packet publishing (`PublishRaw`), the
+  heartbeat file, plus half degrees in the room temperature (TOP33, TOP57) and MQTT session fixes
+  (oversized messages, republishing after a reconnect). It uses about 0.7 MB of RAM (the Go build
+  12 MB) and ran for 24 h from RAM before it was installed.
+* **Previous app, Go (overlay 2026-12-22 to 2026-12-26):** [deploy/aquarea](https://github.com/piomar123/GoHeishaMon/tree/deploy/aquarea)
   at 3e72f66 - pando85 main (561bcc8) with the missing topics (TOP95-143, decoding fixes), a
   heartbeat file (`/tmp/goheishamon.packet`) touched on every heat-pump packet, the read
   statistics log fix, and a 1 s limit on waiting for MQTT publish tokens (paho v1.5.0 can lose
   a QoS 0 token when the connection drops and the serial reader then blocked for good), MQTT
   reconnect attempts at most 1 min apart (paho's default is 10 min), the `SetCurves` command with
   a `main/Curves` state topic in the same JSON format, and optional raw packet publishing
-  (`PublishRaw=true`, on here: each changed reply as hex to `panasonic_heat_pump/raw/main`, for
+  (`PublishRaw=true`: each changed reply as hex to `panasonic_heat_pump/raw/main`, for
   finding undecoded bytes). Built with go1.24 + UPX 4.2.4.
 * **Earlier apps:** deploy/aquarea f40ab71 (overlay 2026-12-22 17:01-18:07 UTC, SetCurves only), 9c1e20b (overlay 2026-12-07 to 2026-12-22), a6beb08 (overlay 2026-11-01 to 2026-12-07),
   [fix/pando/races-and-deps](https://github.com/piomar123/GoHeishaMon/tree/fix/pando/races-and-deps)
   d4d3d3f (overlay 2026-10-09 to 2026-11-01), deploy/aquarea 19c5d11 (from RAM; crashed 3 times
   with async preemption on, then ran 13 days with it off).
-* **Previous app:** [pando85/GoHeishaMon](https://github.com/pando85/GoHeishaMon) at `aec71c1`
+* **First app from pando85:** [pando85/GoHeishaMon](https://github.com/pando85/GoHeishaMon) at `aec71c1`
   (before the serial rewrite in 1.2.0), built with the newer dependencies from wip/lsochanowski
   (867e7c4) - a local build that was never committed.
 
