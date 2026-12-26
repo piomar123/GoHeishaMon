@@ -346,8 +346,9 @@ pub const Loop = struct {
         self.last_frame_ms = self.last_now;
         self.has_frame = true;
         const sink = telemetry.Sink{ .ptr = @ptrCast(self), .emit = publishMessage };
-        // Ahead of the topics: a full publish is more than the outbox holds, and what
-        // comes last would wait until every topic has gone out.
+        // Ahead of the topics: a full publish can be more than the outbox holds (it is
+        // with the compatibility topics), and what comes last would wait until every
+        // topic has gone out.
         if (!self.cache.emitRaw(.main, data, self.topics, sink)) self.stats.telemetry_deferred += 1;
         if (!self.cache.emitCurves(data, self.topics, sink)) self.stats.telemetry_deferred += 1;
         const before = self.cache.refused;

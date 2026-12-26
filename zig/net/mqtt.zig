@@ -64,8 +64,11 @@ pub const MAX_RX: usize = 5 + 2 + MAX_TOPIC + MAX_IN_PAYLOAD + 64;
 pub const MAX_TX: usize = MAX_PACKET +
     MAX_SUBSCRIPTIONS * (2 + MAX_TOPIC + 1) + MAX_SUBSCRIPTIONS + 8;
 /// Queued publishes. When it fills, `publish` returns `error.NoRoom` and the
-/// loop retries with the next frame.
-pub const OUTBOX_LEN: usize = 48;
+/// loop retries with the next frame. Room for a forced refresh in one go (every
+/// topic, `Curves`, the raw packet and `Status`), so that its values all come from the
+/// same packet. With `Aquarea2mqttCompatible` a refresh is about twice that and still
+/// takes more than one frame. A slot is about 700 bytes.
+pub const OUTBOX_LEN: usize = 160;
 /// Mirrors `MQTT_SUB_UNSUB_MAX_VECTORS` in `lib-config/core_mqtt_config.h`.
 pub const MAX_SUBSCRIPTIONS: usize = 24;
 /// Size coreMQTT requires for PUBACK/PUBREC/PUBREL/PUBCOMP.
@@ -519,7 +522,7 @@ pub const Session = struct {
     /// Publishes not yet handed to the socket.
     pub fn pending(self: *const Session) usize {
         var n: usize = 0;
-        for (self.outbox) |slot| {
+        for (&self.outbox) |*slot| {
             if (slot.phase == .queued) n += 1;
         }
         return n;
@@ -1485,7 +1488,7 @@ pub const Session = struct {
     /// Topics of the publishes the broker never took, for the shutdown log.
     pub fn dumpPending(self: *const Session, buf: []u8) []const u8 {
         var w: usize = 0;
-        for (self.outbox) |slot| {
+        for (&self.outbox) |*slot| {
             if (slot.phase != .queued) continue;
             const rest = if (w < buf.len) buf[w..] else break;
             const printed = std.fmt.bufPrint(rest, "{s} ", .{slot.topicStr()}) catch break;

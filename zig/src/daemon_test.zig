@@ -849,10 +849,11 @@ test "coming back online publishes unchanged values again" {
     var h = Harness{};
     h.build(base_config);
     try h.comeOnline();
-    // One message leaves per step: enough steps for all of them.
-    for (0..250) |_| {
+    // One message leaves per step, and each packet adds a `Status` that goes first:
+    // enough steps after each packet for all of them.
+    for (0..2) |_| {
         h.serial.feed(&f);
-        h.step();
+        h.settle(200);
     }
     try testing.expect(std.mem.indexOf(u8, h.brk.written(), topic) != null);
 
@@ -871,11 +872,34 @@ test "coming back online publishes unchanged values again" {
     h.brk.lb.st = .ready;
     h.settle(5);
     try h.comeOnline();
-    for (0..250) |_| {
+    for (0..2) |_| {
         h.serial.feed(&f);
-        h.step();
+        h.settle(200);
     }
     try testing.expect(std.mem.indexOf(u8, h.brk.written(), topic) != null);
+}
+
+test "a forced refresh goes out from one packet" {
+    const f = dataFrame();
+    var h = Harness{};
+    h.build(base_config ++ "\nPublishRaw = true\n");
+    h.d.lp.topics.a2m = false; // the compatibility topics would double the messages
+    try h.comeOnline();
+    for (0..4) |_| {
+        h.serial.feed(&f);
+        h.settle(200);
+    }
+    try testing.expectEqual(@as(usize, 0), h.d.sess.pending());
+
+    // Values taken from two packets can disagree: Room_Thermostat_Temp and Z2_Temp are
+    // the same reading, and it may change in between.
+    const published = h.d.lp.cache.published;
+    const deferred = h.d.lp.stats.telemetry_deferred;
+    h.d.lp.cache.reset();
+    h.serial.feed(&f);
+    h.step();
+    try testing.expectEqual(deferred, h.d.lp.stats.telemetry_deferred);
+    try testing.expectEqual(@as(u64, topics.NUMBER_OF_TOPICS), h.d.lp.cache.published - published);
 }
 
 // ---------------------------------------------------------------------------
