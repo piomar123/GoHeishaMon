@@ -23,8 +23,8 @@ SAVED=/root/wifi-watchdog-lastreboot.log
 # minutes the gateway has not answered via wlan0, rewritten every check; check_buttons.sh
 # turns the middle LED red while it is > 0 (and ignores it when older than 3 min)
 STATE=/tmp/wifi-watchdog.fail
-# noisy GoHeishaMon lines left out of $KEEP
-NOISE='goheisha: INFO: (received X?TOP|It publishes|Published to)'
+# noisy GoHeishaMon lines left out of $KEEP (Go build "INFO: ", Zig build "INFO  ")
+NOISE='goheisha: INFO:? +(received X?TOP|It publishes|Published to|[0-9]+ telemetry values changed)'
 
 mkdir -p /tmp/log
 
