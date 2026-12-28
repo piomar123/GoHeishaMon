@@ -2,6 +2,7 @@
 # Build or test the Zig collector in a Linux container. Needs only Docker and git.
 #   build.sh release                              the binary for the CZ-TAW1: dist/goheishamon-zig
 #   build.sh unit | mips                          unit tests, natively or as MIPS code under QEMU
+#                                                 (VERSION=2.3.1-piomar.1 sets the version it reports)
 #   build.sh integration | mips-integration [scenario ...]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,7 +14,7 @@ rev=$(git -C "$src" rev-parse --short HEAD)
 docker build -q -t goheishamon-zig-build:0.16.0 "$here" >/dev/null
 mkdir -p "$src/dist"
 exec docker run --rm --init -v "$src:/src:ro" -v "$src/dist:/out" \
-  -v goheishamon-zig-cache:/root/.cache/zig -e REV="$rev" -e MODE="$mode" -e OWNER="$(id -u):$(id -g)" \
+  -v goheishamon-zig-cache:/root/.cache/zig -e VERSION="${VERSION:-2.3.1-piomar-$rev}" -e MODE="$mode" -e OWNER="$(id -u):$(id -g)" \
   goheishamon-zig-build:0.16.0 bash -c '
 set -euo pipefail
 mkdir /work
@@ -30,7 +31,7 @@ case $MODE in
   integration) zig build -Doptimize=ReleaseSafe $D; python3 tests/integration/run.py "${only[@]}" ;;
   mips-integration) zig build -Doptimize=ReleaseSafe $M $D
     python3 tests/integration/run.py --binary zig-out/bin/goheishamon-zig --runner "$(command -v qemu-mips)" "${only[@]}" ;;
-  release) zig build -Doptimize=ReleaseSafe $M $D -Dversion=2.3.1-piomar-$REV
+  release) zig build -Doptimize=ReleaseSafe $M $D -Dversion="$VERSION"
     install -m 755 zig-out/bin/goheishamon-zig /out/; chown "$OWNER" /out/goheishamon-zig
     cd /out; file goheishamon-zig; ls -l goheishamon-zig; md5sum goheishamon-zig ;;
   *) echo "unknown mode $MODE" >&2; exit 2 ;;

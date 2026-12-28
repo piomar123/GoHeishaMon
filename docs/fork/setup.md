@@ -19,7 +19,7 @@ and the [HeishaMoNR dashboard](https://github.com/edterbak/HeishaMoNR).
     and reboots after 60. It also keeps a longer syslog in `/tmp/log/keep.log`.
 - **App:** the Zig collector from
   [feat/zig/aquarea](https://github.com/piomar123/GoHeishaMon/tree/feat/zig/aquarea) at 33bc1b8, based
-  on pando85's v2.3.0. `fork/patch` also has v2.3.1, which isn't on the adapter yet.
+  on pando85's v2.3.0. `patched` also has v2.3.1, which isn't on the adapter yet.
 
 Each new build runs from RAM for a day before it goes into the overlay.
 
