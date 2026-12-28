@@ -49,7 +49,7 @@ Goals:
   Panasonic `fwupdate uci-load` (S09fw) wipes `/etc/config`, which hides the image's `dropbear`
   and `uhttpd` configs; LuCI works again after `cp /rom/etc/config/uhttpd /etc/config/`.
 
-# What's running on my Aquarea (as of 2026-12-26)
+# What's running on my Aquarea (as of 2026-12-28)
 
 * **Firmware:** lsochanowski-based firmware from
   [wip/lsochanowski](https://github.com/piomar123/GoHeishaMon/tree/wip/lsochanowski)
@@ -69,10 +69,10 @@ Goals:
   syslog without the per-value lines in `/tmp/log/keep.log` and pings the gateway via wlan0 every
   minute: Wi-Fi restart after 5 and 20 failed minutes, reboot after 60 (uptime > 6 h only).
 * **App (overlay, since 2026-12-26):** [feat/zig/aquarea](https://github.com/piomar123/GoHeishaMon/tree/feat/zig/aquarea)
-  at 42eba8b - pando85's Zig collector (v2.3.0) with what I used from the Go build added: the
+  at 33bc1b8 (42eba8b until 2026-12-28) - pando85's Zig collector (v2.3.0) with what I used from the Go build added: the
   `SetCurves` command with the `main/Curves` state topic, raw packet publishing (`PublishRaw`), the
   heartbeat file, plus half degrees in the room temperature (TOP33, TOP57) and MQTT session fixes
-  (oversized messages, republishing after a reconnect). It uses about 0.7 MB of RAM (the Go build
+  (oversized messages, republishing after a reconnect, a full refresh sent from one packet). It uses about 0.7 MB of RAM (the Go build
   12 MB) and ran for 24 h from RAM before it was installed.
 * **Previous app, Go (overlay 2026-12-22 to 2026-12-26):** [deploy/aquarea](https://github.com/piomar123/GoHeishaMon/tree/deploy/aquarea)
   at 3e72f66 - pando85 main (561bcc8) with the missing topics (TOP95-143, decoding fixes), a
