@@ -2,11 +2,11 @@
 # Build or test the Zig collector in a Linux container. Needs only Docker and git.
 #   build.sh release                              the binary for the CZ-TAW1: dist/goheishamon-zig
 #   build.sh unit | mips                          unit tests, natively or as MIPS code under QEMU
-#                                                 (VERSION=2.3.1-piomar.1 sets the version it reports)
 #   build.sh integration | mips-integration [scenario ...]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 src=$(cd "$here/../.." && pwd)
+version=2.3.1-piomar.1 # pando85's version + this fork's release number; the commit is added below
 mode=${1:-release}; [ $# -eq 0 ] || shift
 rev=$(git -C "$src" rev-parse --short HEAD)
 [ -z "$(git -C "$src" status --porcelain)" ] || rev=$rev-dirty
@@ -14,7 +14,7 @@ rev=$(git -C "$src" rev-parse --short HEAD)
 docker build -q -t goheishamon-zig-build:0.16.0 "$here" >/dev/null
 mkdir -p "$src/dist"
 exec docker run --rm --init -v "$src:/src:ro" -v "$src/dist:/out" \
-  -v goheishamon-zig-cache:/root/.cache/zig -e VERSION="${VERSION:-2.3.1-piomar-$rev}" -e MODE="$mode" -e OWNER="$(id -u):$(id -g)" \
+  -v goheishamon-zig-cache:/root/.cache/zig -e VERSION="$version+$rev" -e MODE="$mode" -e OWNER="$(id -u):$(id -g)" \
   goheishamon-zig-build:0.16.0 bash -c '
 set -euo pipefail
 mkdir /work
