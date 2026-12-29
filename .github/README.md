@@ -108,7 +108,7 @@ service files over SSH, so an image built from this branch is untested.
 | Branch | What |
 | --- | --- |
 | `patched` | **Default.** pando85's main, this fork's changes and this page |
-| [feat/zig/aquarea](https://github.com/piomar123/GoHeishaMon/tree/feat/zig/aquarea) | The Zig collector as it runs on my adapter |
+| [feat/zig/aquarea](https://github.com/piomar123/GoHeishaMon/tree/feat/zig/aquarea) | The Zig collector on pando85's v2.3.0, before it was merged into `patched` |
 | [feat/lsochanowski/procd-service](https://github.com/piomar123/GoHeishaMon/tree/feat/lsochanowski/procd-service) | Firmware, service scripts, LEDs |
 | [deploy/aquarea](https://github.com/piomar123/GoHeishaMon/tree/deploy/aquarea) | The Go app I ran before, kept for going back |
 | `feat/pando/*`, `fix/pando/*` | Single changes to the Go app, most of them [merged by pando85](https://github.com/pando85/GoHeishaMon/pulls?q=is%3Apr+author%3Apiomar123) |

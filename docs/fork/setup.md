@@ -17,11 +17,9 @@ and the [HeishaMoNR dashboard](https://github.com/edterbak/HeishaMoNR).
     LED is white while the app runs.
   - `wifi-watchdog.sh` pings the gateway every minute. It restarts Wi-Fi after 5 and 20 failed minutes
     and reboots after 60. It also keeps a longer syslog in `/tmp/log/keep.log`.
-- **App:** the Zig collector from
-  [feat/zig/aquarea](https://github.com/piomar123/GoHeishaMon/tree/feat/zig/aquarea) at 33bc1b8, based
-  on pando85's v2.3.0. The next one,
-  [v2.3.1-piomar.1](https://github.com/piomar123/GoHeishaMon/releases/tag/v2.3.1-piomar.1), has run from
-  RAM for a day and isn't in the overlay yet.
+- **App:** the Zig collector, release
+  [v2.3.1-piomar.1](https://github.com/piomar123/GoHeishaMon/releases/tag/v2.3.1-piomar.1) (cb883a0),
+  based on pando85's v2.3.1.
 
 Each new build runs from RAM for a day before it goes into the overlay.
 
