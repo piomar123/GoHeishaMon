@@ -17,7 +17,7 @@ untested.
 | --- | --- |
 | **A CZ-TAW1B with Panasonic's firmware**, and you want releases, a web console and updates | Use [pando85's project](https://github.com/pando85/GoHeishaMon#start-here-choose-your-path), not this fork. |
 | **pando85's v2** already | Stay there and update from its console. It only takes updates signed by pando85, so it refuses builds of this fork. |
-| **lsochanowski's firmware** with the Go app, and SSH access | [Build the Zig collector](#build-the-zig-collector), then [try it from RAM and install it](#install-it). |
+| **lsochanowski's firmware** with the Go app, and SSH access | [Get the Zig collector](#get-the-zig-collector), then [try it from RAM and install it](#install-it). |
 | **Panasonic's firmware**, and you want the same setup as mine | Install [lsochanowski's firmware](#firmware) first, then as above. |
 | **GoHeishaMon 1.2.0** from pando85 | [Migrate to pando85's v2](../README.md#migrate-from-120-to-v2-one-time-flash). |
 | **No CZ-TAW1**, or a Raspberry Pi or router | A [HeishaMon](https://github.com/heishamon/HeishaMon) board, or the [1.2.0 Go collector](../README.md#alternative-hardware) with a serial adapter. The Zig binary here is only for the CZ-TAW1. |
@@ -39,9 +39,12 @@ On top of pando85's v2.3.1 collector:
 Every difference from the Go app is listed in [compat-exceptions.md](../docs/compat-exceptions.md)
 (this fork's are CE-035 to CE-042). On my adapter it uses about 0.7 MB of RAM, the Go app 12 MB.
 
-## Build the Zig collector
+## Get the Zig collector
 
-There are no ready-made binaries. You need git and Docker (Linux or macOS, x86-64 or ARM):
+**Download** `goheishamon-zig` from the [latest release](https://github.com/piomar123/GoHeishaMon/releases/latest).
+Each release is the exact file that ran on my adapter for a day; `SHA256SUMS` is next to it.
+
+**Or build it.** You need git and Docker (Linux or macOS, x86-64 or ARM):
 
 ```bash
 git clone https://github.com/piomar123/GoHeishaMon.git
@@ -73,7 +76,7 @@ device first.
    reboot brings the old app back.
 
    ```bash
-   scp -O dist/goheishamon-zig root@<adapter>:/tmp/GoHeishaMon_MIPSUPX.test
+   scp -O goheishamon-zig root@<adapter>:/tmp/GoHeishaMon_MIPSUPX.test
    # on the adapter:
    /etc/init.d/goheishamon stop
    chmod +x /tmp/GoHeishaMon_MIPSUPX.test
